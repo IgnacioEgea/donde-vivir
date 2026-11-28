@@ -204,20 +204,57 @@ def _service_day(zip_path: Path) -> tuple[str, set[str]]:
     return day, services[day]
 
 
+def _secs(t: pd.Series) -> pd.Series:
+    """'25:10:00' → segundos desde medianoche (GTFS permite horas > 24)."""
+    parts = t.str.strip().str.split(":", expand=True).astype(int)
+    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
 def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
-    """Salidas por hora de cada parada en la franja indicada de un martes típico."""
+    """Salidas por hora de cada parada en la franja indicada de un martes típico.
+
+    Tiene en cuenta los dos modos de GTFS: viajes con horario (stop_times) y
+    viajes por frecuencia (frequencies.txt, típico de metro y EMT), donde
+    stop_times solo es una plantilla y las salidas salen de headway_secs.
+    """
     day, active = _service_day(zip_path)
+    t0, t1 = _secs(pd.Series([start])).iat[0], _secs(pd.Series([end])).iat[0]
+    hours = (t1 - t0) / 3600
     trips = _read_gtfs(zip_path, "trips.txt", usecols=["route_id", "service_id", "trip_id"])
     routes = _read_gtfs(zip_path, "routes.txt", usecols=["route_id", "route_type"])
     trips = trips[trips["service_id"].isin(active)].merge(routes, on="route_id")
     st = _read_gtfs(zip_path, "stop_times.txt", usecols=["trip_id", "stop_id", "departure_time"])
     st = st.merge(trips[["trip_id", "route_type"]], on="trip_id")
-    t = st["departure_time"].str.zfill(8)
-    st = st[(t >= start) & (t < end)]
-    hours = (pd.Timedelta(end) - pd.Timedelta(start)).total_seconds() / 3600
-    counts = st.groupby(["stop_id", "route_type"]).size().div(hours).rename("salidas_hora").reset_index()
+
+    try:
+        freq = _read_gtfs(zip_path, "frequencies.txt", usecols=["trip_id", "start_time", "end_time", "headway_secs"])
+        freq = freq[freq["trip_id"].isin(trips["trip_id"])]
+    except (FileNotFoundError, ValueError):
+        freq = pd.DataFrame(columns=["trip_id", "start_time", "end_time", "headway_secs"])
+
+    # 1) Viajes con horario fijo
+    fixed = st[~st["trip_id"].isin(freq["trip_id"])]
+    secs = _secs(fixed["departure_time"])
+    fixed = fixed[(secs >= t0) & (secs < t1)]
+    counts = [fixed.groupby(["stop_id", "route_type"]).size().rename("n")]
+
+    # 2) Viajes por frecuencia: salidas en la franja = solape / intervalo
+    if len(freq):
+        f = freq.assign(a=_secs(freq["start_time"]), b=_secs(freq["end_time"]),
+                        h=freq["headway_secs"].astype(float))
+        f["n"] = (np.minimum(f["b"], t1) - np.maximum(f["a"], t0)).clip(lower=0) / f["h"]
+        per_trip = f.groupby("trip_id")["n"].sum()
+        tpl = st[st["trip_id"].isin(per_trip.index)].drop_duplicates(["trip_id", "stop_id"])
+        tpl = tpl.assign(n=tpl["trip_id"].map(per_trip))
+        counts.append(tpl.groupby(["stop_id", "route_type"])["n"].sum())
+
+    total = pd.concat(counts).groupby(level=[0, 1]).sum()
+    out = (total / hours).rename("salidas_hora").reset_index()
+    out = out[out["salidas_hora"] > 0]
+    if out.empty:
+        raise ValueError(f"{zip_path.name}: ninguna salida entre {start} y {end} el día {day}")
     stops = _read_gtfs(zip_path, "stops.txt", usecols=["stop_id", "stop_lat", "stop_lon"])
-    out = counts.merge(stops, on="stop_id")
+    out = out.merge(stops, on="stop_id")
     out["fuente"] = zip_path.parent.name
     out["dia"] = day
     return out

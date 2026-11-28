@@ -62,8 +62,11 @@ def main() -> None:
         for col in df.columns:
             if "indicador" in col.lower():
                 vals = df[col].dropna().astype(str).unique()
-                pobl = [v for v in vals if "oblaci" in v.lower()][:40]
-                print(f"  {col}: {len(vals)} valores; con 'población': {pobl}")
+                pobl = [v for v in vals if "oblaci" in v.lower() or "habitantes" in v.lower()][:40]
+                viv = [v for v in vals if any(k in v.lower() for k in ("alquiler", "vivienda", "precio", "renta"))][:40]
+                print(f"  {col}: {len(vals)} valores\n    población: {pobl}\n    vivienda/precio: {viv}")
+        if "cod_barrio" in df.columns:
+            print(f"  cod_barrio (muestra): {df['cod_barrio'].dropna().astype(str).unique()[:15].tolist()}")
 
     manifest = RAW / "manifest.json"
     if manifest.exists():

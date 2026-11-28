@@ -64,14 +64,22 @@ def load_poblacion(barrios: gpd.GeoDataFrame) -> pd.Series:
     if not all([ind_col, val_col, bar_col]):
         print(f"  ! Población: no reconozco las columnas {list(df.columns)[:12]}…")
         return pd.Series(np.nan, index=barrios["barrio_id"])
-    rows = df[df[ind_col].astype(str).str.contains(r"^Poblaci[oó]n\b", case=False, regex=True)
-              & ~df[ind_col].astype(str).str.contains(r"\d|%|mujer|hombre|edad|extranj", case=False)]
-    if fecha_col:
+    rows = df[df[ind_col].astype(str).str.strip().str.lower().isin(["número habitantes", "numero habitantes"])]
+    rows = rows[rows[bar_col].notna() & (rows[bar_col].astype(str).str.strip() != "")]
+    if fecha_col and len(rows):
         rows = rows[rows[fecha_col] == rows[fecha_col].max()]
-    vals = pd.to_numeric(rows[val_col].astype(str).str.replace(".", "").str.replace(",", "."),
-                         errors="coerce")
-    pop = pd.Series(vals.to_numpy(), index=rows[bar_col].astype(str).str.strip())
+    vals = pd.to_numeric(rows[val_col].astype(str).str.replace(".", "", regex=False)
+                         .str.replace(",", ".", regex=False), errors="coerce")
+    codes = rows[bar_col].astype(str).str.replace(r"\.0$", "", regex=True).str.replace(r"\D", "", regex=True)
+    pop = pd.Series(vals.to_numpy(), index=codes.to_numpy())
     pop = pop[~pop.index.duplicated()]
+    # Si los códigos no casan, se intenta por nombre (sin tildes ni mayúsculas)
+    if pop.reindex(barrios["barrio_id"]).notna().sum() < len(barrios) / 2 and "barrio" in df.columns:
+        key = lambda x: (x.astype(str).str.normalize("NFKD").str.encode("ascii", "ignore").str.decode("ascii")
+                         .str.lower().str.replace(r"[^a-z]", "", regex=True))
+        by_name = pd.Series(vals.to_numpy(), index=key(rows["barrio"]).to_numpy())
+        by_name = by_name[~by_name.index.duplicated()]
+        pop = pd.Series(by_name.reindex(key(barrios["nombre"])).to_numpy(), index=barrios["barrio_id"].to_numpy())
     found = pop.reindex(barrios["barrio_id"])
     print(f"  · Población encontrada para {found.notna().sum()} de {len(barrios)} barrios")
     return found

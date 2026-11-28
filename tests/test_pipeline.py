@@ -152,3 +152,23 @@ def test_parse_coord_dms_and_decimal():
     assert ind.parse_coord("40°25'25.98\"N") == pytest.approx(40.42388, abs=1e-4)
     assert ind.parse_coord("-3,7038") == pytest.approx(-3.7038)
     assert ind.parse_coord(40.4) == 40.4
+
+
+def test_gtfs_frequencies(tmp_path):
+    """Metro y EMT publican viajes por frecuencia: 1 viaje plantilla cada 5 min de 6 a 10 h → 12 salidas/h."""
+    z = tmp_path / "metro.zip"
+    files = {
+        "stops.txt": "stop_id,stop_lat,stop_lon\ns1,40.4,-3.7\ns2,40.41,-3.7\n",
+        "routes.txt": "route_id,route_type\nL1,1\n",
+        "trips.txt": "route_id,service_id,trip_id\nL1,LAB,tpl\n",
+        "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                        "LAB,1,1,1,1,1,0,0,20261101,20261231\n",
+        "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                          "tpl,00:00:00,00:00:00,s1,1\ntpl,00:02:00,00:02:00,s2,2\n",
+        "frequencies.txt": "trip_id,start_time,end_time,headway_secs\ntpl,06:00:00,10:00:00,300\n",
+    }
+    with zipfile.ZipFile(z, "w") as zz:
+        for name, txt in files.items():
+            zz.writestr(name, txt)
+    out = ind.departures_per_hour(z).set_index("stop_id")["salidas_hora"]
+    assert out["s1"] == pytest.approx(12) and out["s2"] == pytest.approx(12)

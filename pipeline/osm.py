@@ -39,15 +39,26 @@ def build_query(filters: list[str], polygons: bool) -> str:
 {out}"""
 
 
+MIRRORS = [CONFIG["overpass"], "https://overpass.kumi.systems/api/interpreter",
+           "https://overpass.private.coffee/api/interpreter"]
+
+
 def overpass(query: str, retries: int = 3) -> dict:
+    """Consulta Overpass reintentando y probando servidores alternativos si el principal falla."""
+    last = None
     for attempt in range(1, retries + 1):
-        r = requests.post(CONFIG["overpass"], data={"data": query}, headers=HEADERS, timeout=400)
-        if r.status_code in (429, 504) and attempt < retries:
-            time.sleep(30 * attempt)
-            continue
-        r.raise_for_status()
-        return r.json()
-    raise RuntimeError("Overpass no respondió")
+        for url in MIRRORS:
+            try:
+                r = requests.post(url, data={"data": query}, headers=HEADERS, timeout=400)
+                if r.status_code in (429, 502, 503, 504):
+                    last = f"{r.status_code} en {url}"
+                    continue
+                r.raise_for_status()
+                return r.json()
+            except requests.RequestException as exc:
+                last = str(exc)
+        time.sleep(20 * attempt)
+    raise RuntimeError(f"Overpass no respondió ({last})")
 
 
 def element_polygons(el: dict):
