@@ -206,6 +206,8 @@ def _service_day(zip_path: Path) -> tuple[str, set[str]]:
 
 def _secs(t: pd.Series) -> pd.Series:
     """'25:10:00' → segundos desde medianoche (GTFS permite horas > 24)."""
+    if t.empty:
+        return pd.Series(dtype="int64", index=t.index)
     parts = t.str.strip().str.split(":", expand=True).astype(int)
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
