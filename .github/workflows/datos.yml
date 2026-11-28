@@ -1,8 +1,14 @@
 # Descarga las fuentes, calcula los indicadores y guarda los datos de la web.
-# Se lanza a mano desde la pestaña Actions ("Run workflow"), sobre la rama que elijas.
+# Se lanza a mano desde la pestaña Actions ("Run workflow"), sobre la rama que elijas,
+# y también al cambiar el código del pipeline en una rama que no sea main.
 name: Datos
 
 on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "pipeline/**"
+      - ".github/workflows/datos.yml"
   workflow_dispatch:
     inputs:
       fuentes:
@@ -39,7 +45,7 @@ jobs:
         run: python pipeline/download.py ${{ inputs.fuentes }}
 
       - name: Descargar OpenStreetMap
-        if: ${{ inputs.osm }}
+        if: ${{ inputs.osm != false }}
         continue-on-error: true
         run: python pipeline/osm.py
 
