@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .card__head h2 { text-transform: none; letter-spacing: 0; font-size: 1.2rem; color: var(--ink); margin: 0; }
 .card__score { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 14px; }
 .card__score strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.note { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; color: var(--ink-2); margin: 0 0 8px; }
 .metric { padding: 10px 0; border-top: 1px solid var(--line); }
 .metric__top { display: flex; justify-content: space-between; gap: 8px; }
 .metric__val { font-variant-numeric: tabular-nums; font-weight: 600; }

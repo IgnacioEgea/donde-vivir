@@ -2,14 +2,43 @@
   "title": "¿Dónde vivir?",
   "subtitle": "Encuentra los barrios de Madrid que encajan contigo",
   "weightsTitle": "¿Qué te importa?",
-  "levels": ["No me importa", "Poco", "Bastante", "Mucho"],
+  "levels": [
+    "No me importa",
+    "Poco",
+    "Bastante",
+    "Mucho"
+  ],
   "criteria": {
-    "alquiler": { "name": "Precio del alquiler", "unit": "€/m² al mes", "hint": "Más barato, mejor" },
-    "aire": { "name": "Calidad del aire", "unit": "µg/m³ de NO₂", "hint": "Menos contaminación, mejor" },
-    "transporte": { "name": "Transporte público", "unit": "salidas/h por km²", "hint": "Más frecuencia cerca, mejor" },
-    "ruido": { "name": "Ruido", "unit": "% de superficie > 65 dB", "hint": "Más tranquilo, mejor" },
-    "verde": { "name": "Zonas verdes", "unit": "m² por habitante", "hint": "Más parque cerca, mejor" },
-    "servicios": { "name": "Servicios", "unit": "índice 0-100", "hint": "Tiendas, salud y colegios" }
+    "alquiler": {
+      "name": "Precio del alquiler",
+      "unit": "€/m² al mes",
+      "hint": "Más barato, mejor"
+    },
+    "aire": {
+      "name": "Calidad del aire",
+      "unit": "µg/m³ de NO₂",
+      "hint": "Menos contaminación, mejor"
+    },
+    "transporte": {
+      "name": "Transporte público",
+      "unit": "salidas/h por km²",
+      "hint": "Más frecuencia cerca, mejor"
+    },
+    "ruido": {
+      "name": "Ruido",
+      "unit": "% de superficie > 65 dB",
+      "hint": "Más tranquilo, mejor"
+    },
+    "verde": {
+      "name": "Zonas verdes",
+      "unit": "m² por habitante",
+      "hint": "Más parque cerca, mejor"
+    },
+    "servicios": {
+      "name": "Servicios",
+      "unit": "índice 0-100",
+      "hint": "Tiendas, salud y colegios"
+    }
   },
   "top5": "Tus 5 barrios",
   "score": "Encaje",
@@ -36,5 +65,6 @@
     "Los datos tienen fechas distintas: consulta cada fuente abajo."
   ],
   "sources": "Fuentes",
-  "language": "English"
+  "language": "English",
+  "lowDensity": "Zona con muy pocas viviendas (monte, parques o equipamientos). Se muestra en el mapa, pero no entra en el top 5."
 }

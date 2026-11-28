@@ -2,14 +2,43 @@
   "title": "Where to live?",
   "subtitle": "Find the Madrid neighbourhoods that suit you",
   "weightsTitle": "What matters to you?",
-  "levels": ["Don't care", "A little", "Quite", "A lot"],
+  "levels": [
+    "Don't care",
+    "A little",
+    "Quite",
+    "A lot"
+  ],
   "criteria": {
-    "alquiler": { "name": "Rent", "unit": "€/m² per month", "hint": "Cheaper is better" },
-    "aire": { "name": "Air quality", "unit": "µg/m³ NO₂", "hint": "Less pollution is better" },
-    "transporte": { "name": "Public transport", "unit": "departures/h per km²", "hint": "More frequent service nearby" },
-    "ruido": { "name": "Noise", "unit": "% of area > 65 dB", "hint": "Quieter is better" },
-    "verde": { "name": "Green space", "unit": "m² per resident", "hint": "More parks nearby" },
-    "servicios": { "name": "Amenities", "unit": "index 0-100", "hint": "Shops, health and schools" }
+    "alquiler": {
+      "name": "Rent",
+      "unit": "€/m² per month",
+      "hint": "Cheaper is better"
+    },
+    "aire": {
+      "name": "Air quality",
+      "unit": "µg/m³ NO₂",
+      "hint": "Less pollution is better"
+    },
+    "transporte": {
+      "name": "Public transport",
+      "unit": "departures/h per km²",
+      "hint": "More frequent service nearby"
+    },
+    "ruido": {
+      "name": "Noise",
+      "unit": "% of area > 65 dB",
+      "hint": "Quieter is better"
+    },
+    "verde": {
+      "name": "Green space",
+      "unit": "m² per resident",
+      "hint": "More parks nearby"
+    },
+    "servicios": {
+      "name": "Amenities",
+      "unit": "index 0-100",
+      "hint": "Shops, health and schools"
+    }
   },
   "top5": "Your top 5",
   "score": "Match",
@@ -36,5 +65,6 @@
     "Data comes from different dates: check each source below."
   ],
   "sources": "Sources",
-  "language": "Español"
+  "language": "Español",
+  "lowDensity": "Area with very little housing (woodland, parks or facilities). Shown on the map but left out of the top 5."
 }

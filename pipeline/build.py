@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 WEB = ROOT / "web" / "data"
+DENSIDAD_MINIMA = 500  # hab/km²; por debajo, el barrio no entra en el top 5
 
 
 def load_barrios() -> gpd.GeoDataFrame:
@@ -144,6 +145,11 @@ def main() -> int:
 
     df = barrios.drop(columns="geometry").set_index("barrio_id")
     df["area_km2"] = (barrios.set_index("barrio_id").area / 1e6).round(3)
+    # Barrios casi sin viviendas (monte, parques, aeropuerto): siguen en el mapa,
+    # pero la web no los recomienda en el top 5
+    df["densidad_hab_km2"] = (df["poblacion"] / df["area_km2"]).round(0)
+    df["baja_densidad"] = df["densidad_hab_km2"] < DENSIDAD_MINIMA
+    print(f"Barrios de baja densidad (< {DENSIDAD_MINIMA} hab/km²): {', '.join(df.loc[df['baja_densidad'], 'nombre'])}")
     raw_cols = {"alquiler": alquiler, "aire": aire, "ruido": ruido,
                 "transporte": transporte, "verde": verde}
     for k, s in raw_cols.items():

@@ -167,7 +167,8 @@ function renderWeights() {
 
 function renderTop5() {
   const ol = $("#top5");
-  ol.innerHTML = state.ranking.slice(0, 5).map((id, i) => {
+  const eligible = state.ranking.filter((id) => !state.byId.get(id).properties.baja_densidad);
+  ol.innerHTML = eligible.slice(0, 5).map((id, i) => {
     const p = state.byId.get(id).properties;
     return `<li><button type="button" data-id="${id}"><span class="rank">${i + 1}</span>
       <span>${p.nombre}<span class="dist">${p.distrito || ""}</span></span>
@@ -227,6 +228,7 @@ function renderCard() {
   card.innerHTML = `<div class="card__head"><div><h2>${p.nombre}</h2><span class="muted">${p.distrito || ""}</span></div>
       <button class="link" id="card-close" type="button">${state.t.close}</button></div>
     <div class="card__score"><strong>${fmt(s, 0)}</strong><span class="muted">${state.t.score} · ${state.t.rank.replace("{n}", pos).replace("{total}", state.ranking.length)}</span></div>
+    ${p.baja_densidad ? `<p class="note">${state.t.lowDensity}</p>` : ""}
     ${metrics}
     <div class="card__actions"><button class="btn" id="card-compare" type="button">${inCompare ? state.t.compareRemove : state.t.compareAdd}</button></div>`;
   $("#card-close").onclick = () => select(null);
