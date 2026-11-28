@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Dónde vivir? · Madrid</title>
+  <meta name="description" content="Mapa interactivo que puntúa los barrios de Madrid según lo que te importa: alquiler, aire, transporte, ruido, zonas verdes y servicios.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="demo-banner" class="banner" hidden></div>
+
+  <aside class="panel" id="panel">
+    <header class="panel__head">
+      <div>
+        <h1 data-i18n="title">¿Dónde vivir?</h1>
+        <p class="muted" data-i18n="subtitle"></p>
+      </div>
+      <button class="link" id="lang-toggle" type="button"></button>
+    </header>
+
+    <section>
+      <h2 data-i18n="weightsTitle"></h2>
+      <div id="weights" class="weights"></div>
+    </section>
+
+    <section>
+      <h2 data-i18n="top5"></h2>
+      <ol id="top5" class="top5"></ol>
+    </section>
+
+    <footer class="panel__foot">
+      <button class="link" id="open-method" type="button" data-i18n="methodology"></button>
+    </footer>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map" role="application" aria-label="Mapa de barrios"></div>
+    <div class="legend" id="legend" aria-hidden="true">
+      <span class="legend__title" data-i18n="legend"></span>
+      <div class="legend__ramp"></div>
+      <div class="legend__ends"><span data-i18n="legendLow"></span><span data-i18n="legendHigh"></span></div>
+    </div>
+    <div class="tooltip" id="tooltip" hidden></div>
+  </main>
+
+  <aside class="card" id="card" hidden aria-live="polite"></aside>
+
+  <section class="compare" id="compare" hidden>
+    <div class="compare__head">
+      <h2 data-i18n="compareTitle"></h2>
+      <button class="link" id="compare-clear" type="button" data-i18n="compareClear"></button>
+    </div>
+    <div id="compare-body" class="compare__body"></div>
+  </section>
+
+  <dialog id="method">
+    <form method="dialog" class="dialog__close"><button class="link" data-i18n="close"></button></form>
+    <h2 data-i18n="methodology"></h2>
+    <div id="method-body"></div>
+    <h3 data-i18n="sources"></h3>
+    <ul id="sources" class="sources"></ul>
+  </dialog>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

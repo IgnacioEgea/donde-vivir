@@ -1,0 +1,146 @@
+# Fuentes de datos de "¿Dónde vivir?" (Madrid)
+#
+# Cada fuente tiene:
+#   id        nombre corto; el fichero se guarda en data/raw/<id>/
+#   criterio  a qué criterio alimenta
+#   url       descarga directa
+#   ckan      (opcional) paquete y recurso de datos.madrid.es; si existe, se
+#             pide la URL vigente a la API de CKAN, porque algunos ficheros
+#             cambian de nombre en cada actualización
+#   licencia  licencia de reutilización
+#   verificar true si la URL no se ha podido comprobar todavía
+#   opcional  true si el pipeline puede seguir sin ella
+
+madrid:
+  - id: barrios
+    criterio: geometría
+    titulo: Barrios municipales de Madrid
+    ficha: https://datos.gob.es/catalogo/l01280796-barrios-municipales-de-madrid1
+    url: https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/LIMITES_ADMINISTRATIVOS/Barrios/Barrios.zip
+    formato: shp-zip
+    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  - id: poblacion
+    criterio: población (para indicadores por habitante)
+    titulo: Panel de indicadores de distritos y barrios
+    ficha: https://datos.gob.es/catalogo/l01280796-panel-de-indicadores-de-distritos-y-barrios-de-madrid-estudio-sociodemografico1
+    url: https://datos.madrid.es/dataset/300087-0-indicadores-distritos/resource/300087-0-indicadores-distritos-csv/download/acumulado.csv
+    formato: csv
+    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  - id: aire_estaciones
+    criterio: aire
+    titulo: Calidad del aire. Estaciones de control
+    ficha: https://datos.gob.es/catalogo/l01280796-calidad-del-aire-estaciones-de-control1
+    url: https://datos.madrid.es/dataset/212629-0-estaciones-control-aire/resource/212629-0-estaciones-control-aire-csv/download/212629-0-estaciones-control-aire-csv.csv
+    formato: csv
+    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  - id: aire_horario
+    criterio: aire
+    titulo: Calidad del aire. Datos horarios (desde 2025)
+    ficha: https://datos.gob.es/catalogo/l01280796-calidad-del-aire-datos-horarios-desde-2001
+    ckan:
+      api: https://datos.madrid.es/api/3/action/package_show
+      paquete: 201200-0-calidad-aire-horario
+      recurso: 201200-1-calidad-aire-horario-csv
+    url: https://datos.madrid.es/dataset/201200-0-calidad-aire-horario/resource/201200-1-calidad-aire-horario-csv/download/201200-0-calidad-aire-horario_8_20261113_210103.csv
+    formato: csv
+    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  - id: ruido
+    criterio: ruido
+    titulo: Mapa Estratégico de Ruido 2021 (ráster)
+    ficha: https://servpub.madrid.es/IDEAM_WBGEOPORTAL/dataset.iam?id=470b89af-5d64-41d3-8bdb-2fe6badd0364
+    url: https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/MEDIO_AMBIENTE/INFORMACION_ACUSTICA/Mapa_Estrategico_Ruido_2021/MER2021.zip
+    formato: tif-zip
+    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  - id: gtfs_emt
+    criterio: transporte
+    titulo: EMT. GTFS
+    ficha: https://datos.gob.es/en/catalogo/l01280796-emt-gtfs-general-transit-feed-specification1
+    url: https://datos.emtmadrid.es/dataset/9b23259a-4491-494b-9695-36a7709b2c12/resource/3cba2058-9833-422c-a704-bf992d31d2ee/download/gtfs_emt.zip
+    formato: gtfs
+    licencia: Condiciones de uso de EMT MobilityLabs
+
+  # Los GTFS del Consorcio están en un portal ArcGIS Hub. El identificador del
+  # dataset suele coincidir con el del elemento de ArcGIS, y su contenido se
+  # baja con /sharing/rest/content/items/<id>/data. Hay que confirmarlo en la
+  # primera ejecución.
+  - id: gtfs_metro
+    criterio: transporte
+    titulo: CRTM. GTFS Red de Metro
+    ficha: https://datos.crtm.es/datasets/5c7f2951962540d69ffe8f640d94c246
+    url: https://www.arcgis.com/sharing/rest/content/items/5c7f2951962540d69ffe8f640d94c246/data
+    formato: gtfs
+    licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
+    verificar: true
+
+  - id: gtfs_cercanias
+    criterio: transporte
+    titulo: CRTM. GTFS Red de Cercanías
+    ficha: https://datos.crtm.es/datasets/1a25440bf66f499bae2657ec7fb40144
+    url: https://www.arcgis.com/sharing/rest/content/items/1a25440bf66f499bae2657ec7fb40144/data
+    formato: gtfs
+    licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
+    verificar: true
+
+  - id: gtfs_interurbanos
+    criterio: transporte
+    titulo: CRTM. GTFS Red de Autobuses Interurbanos
+    ficha: https://datos.crtm.es/datasets/885399f83408473c8d815e40c5e702b7
+    url: https://www.arcgis.com/sharing/rest/content/items/885399f83408473c8d815e40c5e702b7/data
+    formato: gtfs
+    licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
+    verificar: true
+    opcional: true
+
+  # Alquiler: el Ministerio publica las tablas del SERPAVI, pero su web no se
+  # dejó leer de forma automática. El paso "descubrir" lista los enlaces de
+  # descarga que encuentre en la página para fijar la URL a mano.
+  - id: alquiler_serpavi
+    criterio: alquiler
+    titulo: Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI)
+    ficha: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
+    descubrir: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
+    url: null
+    formato: xlsx
+    licencia: Por confirmar · Ministerio de Vivienda y Agenda Urbana
+    verificar: true
+    opcional: true
+
+  - id: secciones_censales
+    criterio: alquiler (geometría para pasar de sección a barrio)
+    titulo: Secciones censales (INE, servicio OGC API Features)
+    ficha: https://datos.gob.es/es/catalogo/e0dat0002-secciones-censales-de-espana1
+    descubrir: https://www.ine.es/geoserver/ogc/features/v1/collections?f=json
+    url: null
+    formato: geojson
+    licencia: CC BY 4.0 · INE
+    verificar: true
+    opcional: true
+
+# OpenStreetMap se consulta con Overpass (ver pipeline/osm.py).
+osm:
+  overpass: https://overpass-api.de/api/interpreter
+  licencia: ODbL · © colaboradores de OpenStreetMap
+  # Término municipal de Madrid
+  area: 'area["name"="Madrid"]["boundary"="administrative"]["admin_level"="8"]'
+  categorias:
+    verde:
+      - 'nwr["leisure"="park"]'
+      - 'nwr["leisure"="garden"]["access"!="private"]'
+      - 'nwr["landuse"="recreation_ground"]'
+    supermercados:
+      - 'nwr["shop"="supermarket"]'
+    farmacias:
+      - 'nwr["amenity"="pharmacy"]'
+    centros_salud:
+      - 'nwr["amenity"="clinic"]'
+      - 'nwr["healthcare"="centre"]'
+      - 'nwr["amenity"="hospital"]'
+    colegios:
+      - 'nwr["amenity"="school"]'
+    mercados:
+      - 'nwr["amenity"="marketplace"]'

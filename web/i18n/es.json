@@ -1,0 +1,40 @@
+{
+  "title": "¿Dónde vivir?",
+  "subtitle": "Encuentra los barrios de Madrid que encajan contigo",
+  "weightsTitle": "¿Qué te importa?",
+  "levels": ["No me importa", "Poco", "Bastante", "Mucho"],
+  "criteria": {
+    "alquiler": { "name": "Precio del alquiler", "unit": "€/m² al mes", "hint": "Más barato, mejor" },
+    "aire": { "name": "Calidad del aire", "unit": "µg/m³ de NO₂", "hint": "Menos contaminación, mejor" },
+    "transporte": { "name": "Transporte público", "unit": "salidas/h por km²", "hint": "Más frecuencia cerca, mejor" },
+    "ruido": { "name": "Ruido", "unit": "% de superficie > 65 dB", "hint": "Más tranquilo, mejor" },
+    "verde": { "name": "Zonas verdes", "unit": "m² por habitante", "hint": "Más parque cerca, mejor" },
+    "servicios": { "name": "Servicios", "unit": "índice 0-100", "hint": "Tiendas, salud y colegios" }
+  },
+  "top5": "Tus 5 barrios",
+  "score": "Encaje",
+  "legend": "Encaje con tus preferencias",
+  "legendLow": "Menos",
+  "legendHigh": "Más",
+  "vsMean": "vs. media de Madrid",
+  "better": "mejor",
+  "worse": "peor",
+  "noData": "Sin datos",
+  "compareAdd": "Comparar",
+  "compareRemove": "Quitar",
+  "compareTitle": "Comparador",
+  "compareHint": "Añade hasta 3 barrios desde su ficha",
+  "compareClear": "Vaciar",
+  "close": "Cerrar",
+  "methodology": "Metodología",
+  "demoBanner": "Datos de prueba: los barrios y valores son inventados mientras se preparan los datos reales.",
+  "rank": "puesto {n} de {total}",
+  "methodBody": [
+    "Cada barrio tiene un indicador por criterio, calculado a partir de datos abiertos oficiales y de OpenStreetMap.",
+    "Los indicadores se pasan a una escala de 0 a 100, donde 100 es siempre lo mejor. Antes se recortan los valores extremos (percentiles 5 y 95) para que un barrio atípico no aplaste al resto.",
+    "La nota de encaje es la media de los seis indicadores ponderada con la importancia que eliges (de 0 a 3). Si todos están en «No me importa», cuentan igual.",
+    "Los datos tienen fechas distintas: consulta cada fuente abajo."
+  ],
+  "sources": "Fuentes",
+  "language": "English"
+}

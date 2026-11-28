@@ -1,0 +1,116 @@
+"""Descarga de OpenStreetMap (Overpass) las zonas verdes y los servicios de Madrid.
+
+Uso:
+    python pipeline/osm.py
+
+Guarda un GeoJSON por categoría en data/raw/osm/:
+  - verde.geojson: polígonos (parques, jardines públicos, áreas recreativas)
+  - <servicio>.geojson: puntos (centroide de cada elemento)
+
+Datos © colaboradores de OpenStreetMap, licencia ODbL.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import requests
+import yaml
+from shapely.geometry import LineString, Point, mapping
+from shapely.ops import polygonize, unary_union
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "raw" / "osm"
+CONFIG = yaml.safe_load((Path(__file__).parent / "sources.yaml").read_text(encoding="utf-8"))["osm"]
+HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1"}
+
+
+def build_query(filters: list[str], polygons: bool) -> str:
+    body = "\n".join(f"  {f}(area.madrid);" for f in filters)
+    out = "out geom;" if polygons else "out center;"
+    return f"""[out:json][timeout:300];
+{CONFIG['area']}->.madrid;
+(
+{body}
+);
+{out}"""
+
+
+def overpass(query: str, retries: int = 3) -> dict:
+    for attempt in range(1, retries + 1):
+        r = requests.post(CONFIG["overpass"], data={"data": query}, headers=HEADERS, timeout=400)
+        if r.status_code in (429, 504) and attempt < retries:
+            time.sleep(30 * attempt)
+            continue
+        r.raise_for_status()
+        return r.json()
+    raise RuntimeError("Overpass no respondió")
+
+
+def element_polygons(el: dict):
+    """Convierte una vía cerrada o una relación multipolígono en polígonos."""
+    if el["type"] == "way" and "geometry" in el:
+        coords = [(p["lon"], p["lat"]) for p in el["geometry"]]
+        if len(coords) >= 4 and coords[0] == coords[-1]:
+            return list(polygonize([LineString(coords)]))
+        return []
+    if el["type"] == "relation":
+        outers = [LineString([(p["lon"], p["lat"]) for p in m["geometry"]])
+                  for m in el.get("members", [])
+                  if m.get("role") in ("outer", "") and m.get("geometry")]
+        inners = [LineString([(p["lon"], p["lat"]) for p in m["geometry"]])
+                  for m in el.get("members", []) if m.get("role") == "inner" and m.get("geometry")]
+        polys = list(polygonize(unary_union(outers))) if outers else []
+        if inners and polys:
+            holes = unary_union(list(polygonize(unary_union(inners))))
+            polys = [p.difference(holes) for p in polys]
+        return polys
+    return []
+
+
+def to_features(data: dict, polygons: bool) -> list[dict]:
+    feats = []
+    for el in data.get("elements", []):
+        tags = el.get("tags", {})
+        props = {"osm_id": f"{el['type']}/{el['id']}", "name": tags.get("name"),
+                 **{k: tags[k] for k in ("leisure", "landuse", "amenity", "shop", "healthcare")
+                    if k in tags}}
+        if polygons:
+            for geom in element_polygons(el):
+                if not geom.is_empty:
+                    feats.append({"type": "Feature", "properties": props, "geometry": mapping(geom)})
+        else:
+            if "lat" in el:
+                pt = Point(el["lon"], el["lat"])
+            elif "center" in el:
+                pt = Point(el["center"]["lon"], el["center"]["lat"])
+            else:
+                continue
+            feats.append({"type": "Feature", "properties": props, "geometry": mapping(pt)})
+    return feats
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    errors = 0
+    for cat, filters in CONFIG["categorias"].items():
+        polygons = cat == "verde"
+        print(f"→ OSM {cat}")
+        try:
+            data = overpass(build_query(filters, polygons))
+            feats = to_features(data, polygons)
+            (OUT / f"{cat}.geojson").write_text(
+                json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False))
+            print(f"  ✓ {len(feats)} elementos")
+        except Exception as exc:
+            errors += 1
+            print(f"  ✗ {exc}")
+        time.sleep(5)  # cortesía con el servidor público de Overpass
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,40 @@
+{
+  "title": "Where to live?",
+  "subtitle": "Find the Madrid neighbourhoods that suit you",
+  "weightsTitle": "What matters to you?",
+  "levels": ["Don't care", "A little", "Quite", "A lot"],
+  "criteria": {
+    "alquiler": { "name": "Rent", "unit": "€/m² per month", "hint": "Cheaper is better" },
+    "aire": { "name": "Air quality", "unit": "µg/m³ NO₂", "hint": "Less pollution is better" },
+    "transporte": { "name": "Public transport", "unit": "departures/h per km²", "hint": "More frequent service nearby" },
+    "ruido": { "name": "Noise", "unit": "% of area > 65 dB", "hint": "Quieter is better" },
+    "verde": { "name": "Green space", "unit": "m² per resident", "hint": "More parks nearby" },
+    "servicios": { "name": "Amenities", "unit": "index 0-100", "hint": "Shops, health and schools" }
+  },
+  "top5": "Your top 5",
+  "score": "Match",
+  "legend": "Match with your preferences",
+  "legendLow": "Lower",
+  "legendHigh": "Higher",
+  "vsMean": "vs. Madrid average",
+  "better": "better",
+  "worse": "worse",
+  "noData": "No data",
+  "compareAdd": "Compare",
+  "compareRemove": "Remove",
+  "compareTitle": "Compare",
+  "compareHint": "Add up to 3 neighbourhoods from their card",
+  "compareClear": "Clear",
+  "close": "Close",
+  "methodology": "Methodology",
+  "demoBanner": "Sample data: neighbourhoods and values are made up while the real data is prepared.",
+  "rank": "rank {n} of {total}",
+  "methodBody": [
+    "Each neighbourhood has one indicator per criterion, built from official open data and OpenStreetMap.",
+    "Indicators are rescaled to 0-100, where 100 is always best. Extreme values are first clipped to the 5th and 95th percentiles so one outlier doesn't flatten the rest.",
+    "The match score is the average of the six indicators, weighted by the importance you choose (0 to 3). If everything is set to \"Don't care\", all count equally.",
+    "Data comes from different dates: check each source below."
+  ],
+  "sources": "Sources",
+  "language": "Español"
+}
