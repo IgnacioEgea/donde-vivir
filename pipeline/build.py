@@ -70,7 +70,7 @@ def load_poblacion(barrios: gpd.GeoDataFrame) -> pd.Series:
         rows = rows[rows[fecha_col] == rows[fecha_col].max()]
     vals = pd.to_numeric(rows[val_col].astype(str).str.replace(".", "", regex=False)
                          .str.replace(",", ".", regex=False), errors="coerce")
-    codes = rows[bar_col].astype(str).str.replace(r"\.0$", "", regex=True).str.replace(r"\D", "", regex=True)
+    codes = rows[bar_col].astype(str).str.replace(r"\.0$", "", regex=True).str.replace(r"\D", "", regex=True).str.zfill(3)
     pop = pd.Series(vals.to_numpy(), index=codes.to_numpy())
     pop = pop[~pop.index.duplicated()]
     # Si los códigos no casan, se intenta por nombre (sin tildes ni mayúsculas)

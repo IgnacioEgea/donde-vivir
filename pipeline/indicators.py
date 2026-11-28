@@ -326,6 +326,9 @@ def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFram
         pts = gpd.read_file(path).to_crs(CRS_M)
         j = gpd.sjoin(pts, barrios[["barrio_id", "geometry"]], predicate="within")
         n = j.groupby("barrio_id").size().reindex(pop.index).fillna(0)
+        if n.sum() == 0:
+            print(f"  ! Servicios: {cat} no tiene ningún elemento; se omite")
+            continue
         out[cat] = (n / pop * 1000).round(2)
     return pd.DataFrame(out)
 
