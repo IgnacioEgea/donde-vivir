@@ -26,7 +26,7 @@ permissions:
 jobs:
   datos:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -56,8 +56,10 @@ jobs:
       - name: Descargar OpenStreetMap
         # En un push no hay inputs: se descarga siempre
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
+        # Tope propio: si Overpass se cuelga, se sigue con lo que haya en caché
+        timeout-minutes: 40
         continue-on-error: true
-        run: python pipeline/osm.py
+        run: python -u pipeline/osm.py
 
       - name: Revisar lo descargado
         continue-on-error: true

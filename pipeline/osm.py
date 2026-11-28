@@ -7,12 +7,17 @@ Guarda un GeoJSON por categoría en data/raw/osm/:
   - verde.geojson: polígonos (parques, jardines públicos, áreas recreativas)
   - <servicio>.geojson: puntos (centroide de cada elemento)
 
+Una categoría descargada hace menos de OSM_MAX_AGE_DAYS días (7 por defecto) no
+se vuelve a pedir: OpenStreetMap cambia poco y Overpass es lento. Con
+OSM_MAX_AGE_DAYS=0 se descarga todo de nuevo.
+
 Datos © colaboradores de OpenStreetMap, licencia ODbL.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -26,12 +31,13 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "raw" / "osm"
 CONFIG = yaml.safe_load((Path(__file__).parent / "sources.yaml").read_text(encoding="utf-8"))["osm"]
 HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1"}
+MAX_AGE_DAYS = float(os.environ.get("OSM_MAX_AGE_DAYS", "7"))
 
 
 def build_query(filters: list[str], polygons: bool) -> str:
     body = "\n".join(f"  {f}(area.madrid);" for f in filters)
     out = "out geom;" if polygons else "out center;"
-    return f"""[out:json][timeout:300];
+    return f"""[out:json][timeout:180];
 {CONFIG['area']}->.madrid;
 (
 {body}
@@ -49,7 +55,7 @@ def overpass(query: str, retries: int = 3) -> dict:
     for attempt in range(1, retries + 1):
         for url in MIRRORS:
             try:
-                r = requests.post(url, data={"data": query}, headers=HEADERS, timeout=400)
+                r = requests.post(url, data={"data": query}, headers=HEADERS, timeout=200)
                 if r.status_code in (429, 502, 503, 504):
                     last = f"{r.status_code} en {url}"
                     continue
@@ -110,17 +116,36 @@ def to_features(data: dict, polygons: bool) -> list[dict]:
     return feats
 
 
+def fetched_age_days(path: Path) -> float | None:
+    """Días desde que se descargó una categoría (None si no hay descarga válida)."""
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except ValueError:
+        return None
+    if not data.get("features"):
+        return None
+    stamp = data.get("descargado", path.stat().st_mtime)
+    return (time.time() - stamp) / 86400
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     errors = 0
     for cat, filters in CONFIG["categorias"].items():
         polygons = cat == "verde"
-        print(f"→ OSM {cat}")
+        path = OUT / f"{cat}.geojson"
+        age = fetched_age_days(path)
+        if age is not None and age < MAX_AGE_DAYS:
+            print(f"→ OSM {cat}: se reutiliza la descarga de hace {age:.1f} días", flush=True)
+            continue
+        print(f"→ OSM {cat}", flush=True)
         try:
             data = overpass(build_query(filters, polygons))
             feats = to_features(data, polygons)
-            (OUT / f"{cat}.geojson").write_text(
-                json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False))
+            path.write_text(json.dumps({"type": "FeatureCollection", "descargado": time.time(),
+                                        "features": feats}, ensure_ascii=False))
             print(f"  ✓ {len(feats)} elementos")
         except Exception as exc:
             errors += 1
