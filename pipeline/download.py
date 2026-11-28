@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,7 +67,21 @@ def discover_links(page_url: str) -> list[str]:
     return links
 
 
-def download(url: str, dest_dir: Path) -> Path:
+def download(url: str, dest_dir: Path, retries: int = 4) -> Path:
+    """Descarga con reintentos: algunos portales cortan conexiones de vez en cuando."""
+    for attempt in range(1, retries + 1):
+        try:
+            return _download_once(url, dest_dir)
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if attempt == retries or (status is not None and status < 500 and status != 429):
+                raise
+            print(f"  · intento {attempt} fallido ({type(exc).__name__}); reintento en {15 * attempt} s")
+            time.sleep(15 * attempt)
+    raise RuntimeError("inalcanzable")
+
+
+def _download_once(url: str, dest_dir: Path) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True) as r:
         r.raise_for_status()

@@ -50,47 +50,79 @@ def load_barrios() -> gpd.GeoDataFrame:
     return out
 
 
+def _code_key(s: pd.Series) -> pd.Series:
+    """'011', '11', '11.0' → '11': compara códigos de barrio sin ceros ni decimales."""
+    num = pd.to_numeric(s.astype(str).str.strip().str.replace(",", "."), errors="coerce")
+    return num.map(lambda v: "" if pd.isna(v) else str(int(v)))
+
+
+def _name_key(s: pd.Series) -> pd.Series:
+    return (s.astype(str).str.normalize("NFKD").str.encode("ascii", "ignore").str.decode("ascii")
+            .str.lower().str.replace(r"[^a-z]", "", regex=True))
+
+
 def load_poblacion(barrios: gpd.GeoDataFrame) -> pd.Series:
-    """Población total por barrio del Panel de indicadores (último año disponible)."""
+    """Población total por barrio del Panel de indicadores (último año disponible).
+
+    Busca, por orden, 'Número habitantes' y, si no hay filas por barrio, la
+    densidad (hab./ha.) multiplicada por la superficie del barrio.
+    """
+    empty = pd.Series(np.nan, index=barrios["barrio_id"])
     csv = next((RAW / "poblacion").glob("*.csv"), None)
     if csv is None:
-        print("  ! Población: falta el Panel de indicadores; verde y servicios se calcularán por km²")
-        return pd.Series(np.nan, index=barrios["barrio_id"])
+        print("  ! Población: falta el Panel de indicadores")
+        return empty
     df = ind.read_csv_any(csv, sep=None, engine="python")
-    ind_col = ind._find_col(df, "indicador_completo", "indicador")
-    val_col = ind._find_col(df, "valor_indicador", "valor")
-    bar_col = ind._find_col(df, "cod_barrio", "codigo_barrio")
-    fecha_col = ind._find_col(df, "fecha", "año", "ano")
+    ind_col = ind._find_col(df, "indicador_completo")
+    val_col = ind._find_col(df, "valor_indicador")
+    bar_col = ind._find_col(df, "cod_barrio")
+    fecha_col = ind._find_col(df, "fecha_indicador", "año")
     if not all([ind_col, val_col, bar_col]):
         print(f"  ! Población: no reconozco las columnas {list(df.columns)[:12]}…")
-        return pd.Series(np.nan, index=barrios["barrio_id"])
-    rows = df[df[ind_col].astype(str).str.strip().str.lower().isin(["número habitantes", "numero habitantes"])]
-    rows = rows[rows[bar_col].notna() & (rows[bar_col].astype(str).str.strip() != "")]
-    if fecha_col and len(rows):
-        rows = rows[rows[fecha_col] == rows[fecha_col].max()]
-    vals = pd.to_numeric(rows[val_col].astype(str).str.replace(".", "", regex=False)
-                         .str.replace(",", ".", regex=False), errors="coerce")
-    codes = rows[bar_col].astype(str).str.replace(r"\.0$", "", regex=True).str.replace(r"\D", "", regex=True).str.zfill(3)
-    pop = pd.Series(vals.to_numpy(), index=codes.to_numpy())
-    pop = pop[~pop.index.duplicated()]
-    # Si los códigos no casan, se intenta por nombre (sin tildes ni mayúsculas)
-    if pop.reindex(barrios["barrio_id"]).notna().sum() < len(barrios) / 2 and "barrio" in df.columns:
-        key = lambda x: (x.astype(str).str.normalize("NFKD").str.encode("ascii", "ignore").str.decode("ascii")
-                         .str.lower().str.replace(r"[^a-z]", "", regex=True))
-        by_name = pd.Series(vals.to_numpy(), index=key(rows["barrio"]).to_numpy())
-        by_name = by_name[~by_name.index.duplicated()]
-        pop = pd.Series(by_name.reindex(key(barrios["nombre"])).to_numpy(), index=barrios["barrio_id"].to_numpy())
-    found = pop.reindex(barrios["barrio_id"])
-    print(f"  · Población encontrada para {found.notna().sum()} de {len(barrios)} barrios")
-    return found
+        return empty
+    df = df[_code_key(df[bar_col]) != ""]
+    label = df[ind_col].astype(str).str.strip().str.lower()
+    area_ha = pd.Series((barrios.area / 1e4).to_numpy(), index=_code_key(barrios["barrio_id"]).to_numpy())
+    bkeys = _code_key(barrios["barrio_id"])
+
+    for name, factor in (("número habitantes", None), ("población densidad (hab./ha.)", area_ha)):
+        rows = df[label == name]
+        print(f"  · Panel: {len(rows)} filas por barrio de «{name}»")
+        if rows.empty:
+            continue
+        if fecha_col:
+            fechas = pd.to_datetime(rows[fecha_col], dayfirst=True, errors="coerce")
+            rows = rows[fechas == fechas.max()]
+        v = rows[val_col]
+        vals = v if pd.api.types.is_numeric_dtype(v) else pd.to_numeric(
+            v.astype(str).str.replace(".", "", regex=False).str.replace(",", ".", regex=False), errors="coerce")
+        pop = pd.Series(vals.to_numpy(), index=_code_key(rows[bar_col]).to_numpy())
+        pop = pop[~pop.index.duplicated()]
+        found = pd.Series(pop.reindex(bkeys).to_numpy(), index=barrios["barrio_id"].to_numpy())
+        if found.notna().sum() < len(barrios) / 2 and "barrio" in rows.columns:
+            by_name = pd.Series(vals.to_numpy(), index=_name_key(rows["barrio"]).to_numpy())
+            by_name = by_name[~by_name.index.duplicated()]
+            found = pd.Series(by_name.reindex(_name_key(barrios["nombre"])).to_numpy(),
+                              index=barrios["barrio_id"].to_numpy())
+        if factor is not None:
+            found = found * factor.reindex(bkeys).to_numpy()
+        print(f"  · Población encontrada para {found.notna().sum()} de {len(barrios)} barrios "
+              f"(muestra códigos Panel {pop.index[:5].tolist()} · barrios {bkeys[:5].tolist()})")
+        if found.notna().sum() >= len(barrios) / 2:
+            return found.round(0)
+    return empty
 
 
 def main() -> int:
     barrios = load_barrios()
     barrios["poblacion"] = load_poblacion(barrios).to_numpy()
     if barrios["poblacion"].isna().all():
-        barrios["poblacion"] = barrios.area / 1e6  # por km² si no hay población
-    barrios["poblacion"] = barrios["poblacion"].fillna(barrios["poblacion"].median())
+        print("  ! Sin población: verde y servicios se calculan por km² en vez de por habitante")
+        barrios["poblacion"] = barrios.area / 1e6
+    else:
+        # Un barrio suelto sin dato toma la densidad mediana × su superficie
+        dens = (barrios["poblacion"] / barrios.area).median()
+        barrios["poblacion"] = barrios["poblacion"].fillna(barrios.area * dens)
 
     empty = pd.Series(np.nan, index=barrios["barrio_id"], dtype=float)
 

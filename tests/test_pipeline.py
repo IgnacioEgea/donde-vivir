@@ -172,3 +172,16 @@ def test_gtfs_frequencies(tmp_path):
             zz.writestr(name, txt)
     out = ind.departures_per_hour(z).set_index("stop_id")["salidas_hora"]
     assert out["s1"] == pytest.approx(12) and out["s2"] == pytest.approx(12)
+
+
+def test_poblacion_from_panel(raw):
+    """El Panel usa '11.0' como código de barrio y el shapefile '011'."""
+    (raw / "raw" / "poblacion").mkdir()
+    rows = [("1", "Centro", f"{c}.0", n, "01/01/2025", "Número habitantes", v)
+            for c, n, v in ((11, "Palacio", 23000), (12, "Embajadores", 46500),
+                            (21, "Imperial", 24000), (22, "Acacias", 38000))]
+    pd.DataFrame(rows, columns=["cod_distrito", "distrito", "cod_barrio", "barrio", "fecha_indicador",
+                                "indicador_completo", "valor_indicador"]).to_csv(
+        raw / "raw" / "poblacion" / "acumulado.csv", sep=";", index=False)
+    pop = build.load_poblacion(build.load_barrios())
+    assert pop.tolist() == [23000, 46500, 24000, 38000]
