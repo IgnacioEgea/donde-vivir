@@ -76,5 +76,7 @@ jobs:
             echo "Sin cambios en los datos"
           else
             git commit -m "Actualiza datos de barrios (ejecución ${{ github.run_number }})"
+            # La rama puede haber avanzado mientras corría la descarga
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
             git push
           fi

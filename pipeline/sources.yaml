@@ -96,29 +96,27 @@ madrid:
     verificar: true
     opcional: true
 
-  # Alquiler: el Ministerio publica las tablas del SERPAVI, pero su web no se
-  # dejó leer de forma automática. El paso "descubrir" lista los enlaces de
-  # descarga que encuentre en la página para fijar la URL a mano.
+  # Alquiler: la web del Ministerio rechaza descargas automáticas (403). Los
+  # ficheros se bajan a mano y pipeline/prepare_serpavi.py extrae Madrid a
+  # data/external/ (versionado). Por eso estas dos fuentes son "manuales".
   - id: alquiler_serpavi
     criterio: alquiler
-    titulo: Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI)
+    titulo: Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI), 2011-2024
     ficha: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
-    descubrir: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
     url: null
+    manual: data/external/serpavi_madrid_secciones.csv
     formato: xlsx
-    licencia: Por confirmar · Ministerio de Vivienda y Agenda Urbana
-    verificar: true
+    licencia: Ministerio de Vivienda y Agenda Urbana (condiciones de reutilización por confirmar)
     opcional: true
 
   - id: secciones_censales
     criterio: alquiler (geometría para pasar de sección a barrio)
-    titulo: Secciones censales (INE, servicio OGC API Features)
-    ficha: https://datos.gob.es/es/catalogo/e0dat0002-secciones-censales-de-espana1
-    descubrir: https://www.ine.es/geoserver/ogc/features/v1/collections?f=json
+    titulo: Secciones censales 2021 (capa del visor del SERPAVI, INE)
+    ficha: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
     url: null
-    formato: geojson
+    manual: data/external/secciones_madrid.geojson
+    formato: shp-zip
     licencia: CC BY 4.0 · INE
-    verificar: true
     opcional: true
 
 # OpenStreetMap se consulta con Overpass (ver pipeline/osm.py).

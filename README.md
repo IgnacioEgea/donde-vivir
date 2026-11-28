@@ -19,7 +19,7 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 
 | Criterio | Indicador | Fuente |
 |---|---|---|
-| Alquiler | Mediana €/m² al mes, de sección censal a barrio | SERPAVI (Ministerio de Vivienda) |
+| Alquiler | Mediana €/m² al mes (2024), de sección censal a barrio | SERPAVI (Ministerio de Vivienda) |
 | Aire | Media anual de NO₂ interpolada (IDW) entre estaciones | Ayuntamiento de Madrid |
 | Transporte | Salidas por hora en hora punta de paradas a < 500 m (bus) o < 800 m (metro, cercanías), por km² | GTFS del CRTM y EMT |
 | Ruido | % de superficie con Lden ≥ 65 dB | Mapa Estratégico de Ruido 2021 |
@@ -62,14 +62,15 @@ python -m pytest -q tests
 
 También se puede lanzar desde GitHub: **Actions → Datos → Run workflow**. Descarga todo, calcula los indicadores y sube `web/data/` a la rama.
 
-### Alquiler: paso manual pendiente
+### Alquiler: paso manual
 
-La web del Ministerio no permite fijar todavía una URL de descarga automática. `download.py` lista los enlaces que encuentra en la página (`data/raw/manifest.json`). Hasta automatizarlo, hay que dejar en `data/raw/`:
+La web del Ministerio rechaza las descargas automáticas. Para actualizar el alquiler, baja a mano de la [página del SERPAVI](https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi) la base de datos en Excel y el zip de secciones censales, y ejecuta:
 
-- `alquiler_serpavi/alquiler_secciones.csv` con columnas `cusec`, `mediana_eur_m2`, `n_viviendas`
-- `secciones_censales/secciones.geojson` con la columna `cusec`
+```bash
+python pipeline/prepare_serpavi.py "ruta/al/bd_SERPAVI.xlsx" "ruta/a/SECC_CE_INE.zip"
+```
 
-Sin ellos, el resto de criterios se calcula igual y el alquiler aparece como «Sin datos».
+Genera `data/external/serpavi_madrid_secciones.csv` y `data/external/secciones_madrid.geojson` (versionados, ~1,5 MB). Datos actuales: año 2024, 2.428 secciones de Madrid con dato.
 
 ## Publicación
 

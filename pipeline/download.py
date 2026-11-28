@@ -113,7 +113,10 @@ def main(only: list[str]) -> int:
                 entry["enlaces_descubiertos"] = discover_links(src["descubrir"])
                 print(f"  · {len(entry['enlaces_descubiertos'])} enlaces encontrados")
             url = resolve_ckan(src) or src.get("url")
-            if not url:
+            if not url and src.get("manual") and (ROOT / src["manual"]).exists():
+                entry.update(estado="ok", fichero=src["manual"], nota="fichero preparado a mano")
+                print(f"  ✓ {src['manual']} (preparado a mano)")
+            elif not url:
                 entry["estado"] = "sin_url"
                 print("  · sin URL fija todavía (revisar enlaces descubiertos)")
             else:

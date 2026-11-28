@@ -338,24 +338,27 @@ def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFram
 # ---------------------------------------------------------------------------
 
 def alquiler(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
-    """Espera dos ficheros preparados a partir de las descargas del Ministerio y del INE:
+    """Mediana del alquiler (€/m²·mes) por barrio a partir del SERPAVI por sección censal.
 
-    - data/raw/alquiler_serpavi/alquiler_secciones.csv con columnas
-      `cusec` (código de sección de 10 dígitos), `mediana_eur_m2` y `n_viviendas`.
-    - data/raw/secciones_censales/secciones.geojson con la columna `cusec`.
+    Lee los ficheros que genera pipeline/prepare_serpavi.py en data/external/:
+    - serpavi_madrid_secciones.csv (`cusec`, `mediana_eur_m2`, `n_viviendas`)
+    - secciones_madrid.geojson (`cusec` + geometría)
 
     Cada sección se asigna al barrio que contiene su punto interior, y el valor
-    del barrio es la media ponderada por el número de viviendas en alquiler.
+    del barrio es la media de las medianas de sus secciones ponderada por el
+    número de viviendas en alquiler.
     """
-    tabla = raw / "alquiler_serpavi" / "alquiler_secciones.csv"
-    geom = raw / "secciones_censales" / "secciones.geojson"
+    external = raw.parent / "external"
+    tabla = external / "serpavi_madrid_secciones.csv"
+    geom = external / "secciones_madrid.geojson"
     if not tabla.exists() or not geom.exists():
-        return _nan(barrios, "Alquiler: faltan alquiler_secciones.csv o secciones.geojson (ver README)")
-    df = pd.read_csv(tabla, dtype={"cusec": str})
+        return _nan(barrios, "Alquiler: faltan los ficheros de data/external (ejecuta pipeline/prepare_serpavi.py)")
+    df = pd.read_csv(tabla, dtype={"cusec": str}).dropna(subset=["mediana_eur_m2"])
     secc = gpd.read_file(geom)[["cusec", "geometry"]].to_crs(CRS_M)
     secc["geometry"] = secc.representative_point()
     j = gpd.sjoin(secc.merge(df, on="cusec"), barrios[["barrio_id", "geometry"]], predicate="within")
     j["peso"] = j["n_viviendas"].fillna(1).clip(lower=1)
-    g = j.groupby("barrio_id")
-    val = g.apply(lambda x: np.average(x["mediana_eur_m2"], weights=x["peso"]), include_groups=False)
+    print(f"  · {len(j)} secciones asignadas a {j['barrio_id'].nunique()} barrios (año {int(df['anio'].max())})")
+    val = j.groupby("barrio_id").apply(lambda x: np.average(x["mediana_eur_m2"], weights=x["peso"]),
+                                       include_groups=False)
     return val.reindex(barrios["barrio_id"]).round(2)
