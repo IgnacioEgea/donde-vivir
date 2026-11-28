@@ -54,7 +54,13 @@ def overpass(query: str, retries: int = 3) -> dict:
                     last = f"{r.status_code} en {url}"
                     continue
                 r.raise_for_status()
-                return r.json()
+                data = r.json()
+                # Algún servidor alternativo responde vacío si no tiene el área
+                # indexada: se trata como fallo y se prueba el siguiente
+                if not data.get("elements"):
+                    last = f"respuesta vacía en {url}"
+                    continue
+                return data
             except requests.RequestException as exc:
                 last = str(exc)
         time.sleep(20 * attempt)
