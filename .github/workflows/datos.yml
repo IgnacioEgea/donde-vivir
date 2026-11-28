@@ -44,6 +44,15 @@ jobs:
         continue-on-error: true
         run: python pipeline/download.py ${{ inputs.fuentes }}
 
+      # Overpass falla a ratos: se guarda la última descarga buena de cada
+      # categoría y, si una consulta falla, se reutiliza la anterior
+      - name: Recuperar OpenStreetMap de la ejecución anterior
+        uses: actions/cache@v4
+        with:
+          path: data/raw/osm
+          key: osm-${{ github.run_id }}
+          restore-keys: osm-
+
       - name: Descargar OpenStreetMap
         # En un push no hay inputs: se descarga siempre
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
