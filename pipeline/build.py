@@ -56,7 +56,7 @@ def load_poblacion(barrios: gpd.GeoDataFrame) -> pd.Series:
     if csv is None:
         print("  ! Población: falta el Panel de indicadores; verde y servicios se calcularán por km²")
         return pd.Series(np.nan, index=barrios["barrio_id"])
-    df = pd.read_csv(csv, sep=None, engine="python", encoding="utf-8-sig")
+    df = ind.read_csv_any(csv, sep=None, engine="python")
     ind_col = ind._find_col(df, "indicador_completo", "indicador")
     val_col = ind._find_col(df, "valor_indicador", "valor")
     bar_col = ind._find_col(df, "cod_barrio", "codigo_barrio")
@@ -84,12 +84,23 @@ def main() -> int:
         barrios["poblacion"] = barrios.area / 1e6  # por km² si no hay población
     barrios["poblacion"] = barrios["poblacion"].fillna(barrios["poblacion"].median())
 
-    print("→ Alquiler");   alquiler = ind.alquiler(barrios, RAW)
-    print("→ Aire");       aire, aire_dist = ind.aire(barrios, RAW)
-    print("→ Ruido");      ruido = ind.ruido(barrios, RAW)
-    print("→ Transporte"); transporte = ind.transporte(barrios, RAW)
-    print("→ Verde");      verde = ind.verde(barrios, RAW)
-    print("→ Servicios");  serv = ind.servicios_por_categoria(barrios, RAW)
+    empty = pd.Series(np.nan, index=barrios["barrio_id"], dtype=float)
+
+    def safe(name, fn, fallback):
+        """Un indicador que falla no detiene el resto: queda como 'sin datos'."""
+        print(f"→ {name}")
+        try:
+            return fn(barrios, RAW)
+        except Exception as exc:
+            print(f"  ✗ {name}: {type(exc).__name__}: {exc}")
+            return fallback
+
+    alquiler = safe("Alquiler", ind.alquiler, empty)
+    aire, aire_dist = safe("Aire", ind.aire, (empty, empty))
+    ruido = safe("Ruido", ind.ruido, empty)
+    transporte = safe("Transporte", ind.transporte, empty)
+    verde = safe("Verde", ind.verde, empty)
+    serv = safe("Servicios", ind.servicios_por_categoria, pd.DataFrame(index=barrios["barrio_id"]))
 
     df = barrios.drop(columns="geometry").set_index("barrio_id")
     df["area_km2"] = (barrios.set_index("barrio_id").area / 1e6).round(3)

@@ -7,6 +7,7 @@ por `barrio_id`. Si falta una fuente devuelven NaN y lo explican por consola.
 
 from __future__ import annotations
 
+import re
 import zipfile
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def no2_annual_by_station(hourly_csv: Path, months: int = 12) -> pd.Series:
     Formato del Ayuntamiento: una fila por estación, magnitud y día, con columnas
     H01..H24 (valor) y V01..V24 (validación, "V" = válido).
     """
-    df = pd.read_csv(hourly_csv, sep=";", encoding="latin-1", low_memory=False)
+    df = read_csv_any(hourly_csv, sep=";", low_memory=False)
     df.columns = [c.upper().strip() for c in df.columns]
     df = df[df["MAGNITUD"] == NO2]
     df["FECHA"] = pd.to_datetime(dict(year=df["ANO"], month=df["MES"], day=df["DIA"]))
@@ -61,8 +62,35 @@ def no2_annual_by_station(hourly_csv: Path, months: int = 12) -> pd.Series:
     return long.groupby("estacion")["v"].mean()
 
 
+def read_csv_any(path: Path, **kw) -> pd.DataFrame:
+    """Lee un CSV probando UTF-8 y, si falla, Latin-1 (los portales usan ambos)."""
+    try:
+        return pd.read_csv(path, encoding="utf-8-sig", **kw)
+    except UnicodeDecodeError:
+        return pd.read_csv(path, encoding="latin-1", **kw)
+
+
+def parse_coord(value) -> float:
+    """Convierte 40.41 o 3°42'43.91"O (grados, minutos, segundos) a grados decimales."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    s = str(value).strip().replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        pass
+    m = re.match(r"""\s*(-?\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)[^\dNSEOW]*([NSEOW])?""", s, re.I)
+    if not m:
+        raise ValueError(f"Coordenada no reconocida: {value!r}")
+    deg, mins, secs, hemi = m.groups()
+    dec = abs(float(deg)) + float(mins) / 60 + float(secs) / 3600
+    if (hemi and hemi.upper() in "SOW") or str(deg).startswith("-"):
+        dec = -dec
+    return dec
+
+
 def load_stations(stations_csv: Path) -> gpd.GeoDataFrame:
-    df = pd.read_csv(stations_csv, sep=None, engine="python", encoding="latin-1")
+    df = read_csv_any(stations_csv, sep=None, engine="python")
     code = _find_col(df, "codigo_corto", "codigo", "código")
     lon = _find_col(df, "longitud", "lon")
     lat = _find_col(df, "latitud", "lat")
@@ -71,7 +99,7 @@ def load_stations(stations_csv: Path) -> gpd.GeoDataFrame:
     df["estacion"] = df[code].astype(str).str.replace(r"\D", "", regex=True)
     # El código corto (p. ej. 4) se convierte al largo 28079004
     df["estacion"] = df["estacion"].apply(lambda s: s if len(s) >= 8 else f"28079{int(s):03d}")
-    pts = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df[lon].astype(float), df[lat].astype(float)),
+    pts = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df[lon].map(parse_coord), df[lat].map(parse_coord)),
                            crs="EPSG:4326")
     return pts.to_crs(CRS_M)
 

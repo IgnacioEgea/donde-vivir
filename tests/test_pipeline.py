@@ -145,3 +145,10 @@ def test_build_end_to_end(raw):
     assert len(gj["features"]) == 4 and gj["features"][0]["properties"]["nombre"]
     meta = json.loads((raw / "web" / "meta.json").read_text())
     assert set(meta["medias"]) == {"alquiler", "aire", "transporte", "ruido", "verde", "servicios"}
+
+
+def test_parse_coord_dms_and_decimal():
+    assert ind.parse_coord("3°42'43.91\"O") == pytest.approx(-3.71220, abs=1e-4)
+    assert ind.parse_coord("40°25'25.98\"N") == pytest.approx(40.42388, abs=1e-4)
+    assert ind.parse_coord("-3,7038") == pytest.approx(-3.7038)
+    assert ind.parse_coord(40.4) == 40.4

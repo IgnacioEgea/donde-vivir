@@ -45,9 +45,14 @@ jobs:
         run: python pipeline/download.py ${{ inputs.fuentes }}
 
       - name: Descargar OpenStreetMap
-        if: ${{ inputs.osm != false }}
+        # En un push no hay inputs: se descarga siempre
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
         continue-on-error: true
         run: python pipeline/osm.py
+
+      - name: Revisar lo descargado
+        continue-on-error: true
+        run: python pipeline/inspect_raw.py
 
       - name: Calcular indicadores
         run: python pipeline/build.py
