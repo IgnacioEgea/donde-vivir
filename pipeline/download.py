@@ -1,0 +1,166 @@
+"""Descarga las fuentes de Madrid definidas en sources.yaml.
+
+Uso:
+    python pipeline/download.py            # descarga todo
+    python pipeline/download.py ruido gtfs_emt   # solo esas fuentes
+
+Cada fuente se guarda en data/raw/<id>/ y el resultado de toda la ejecución
+queda en data/raw/manifest.json (URL usada, tamaño, fecha, errores). Una fuente
+que falla no detiene el resto: el informe final dice cuáles faltan.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urljoin
+
+import requests
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "data" / "raw"
+SOURCES = Path(__file__).resolve().parent / "sources.yaml"
+HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1 (+https://github.com)"}
+TIMEOUT = 120
+
+
+def load_sources() -> list[dict]:
+    with open(SOURCES, encoding="utf-8") as f:
+        return yaml.safe_load(f)["madrid"]
+
+
+def resolve_ckan(src: dict) -> str | None:
+    """Pide a la API de CKAN la URL vigente del recurso (si se configuró)."""
+    ckan = src.get("ckan")
+    if not ckan:
+        return None
+    try:
+        r = requests.get(ckan["api"], params={"id": ckan["paquete"]},
+                         headers=HEADERS, timeout=TIMEOUT)
+        r.raise_for_status()
+        for res in r.json()["result"]["resources"]:
+            if res.get("id") == ckan["recurso"] or ckan["recurso"] in res.get("url", ""):
+                return res["url"]
+    except Exception as exc:  # la API puede no estar disponible; usamos la URL fija
+        print(f"  · CKAN no disponible ({exc}); uso la URL fija")
+    return None
+
+
+def discover_links(page_url: str) -> list[str]:
+    """Lista los enlaces a ficheros de datos que aparecen en una página."""
+    r = requests.get(page_url, headers=HEADERS, timeout=TIMEOUT)
+    r.raise_for_status()
+    if "json" in r.headers.get("content-type", ""):
+        text = json.dumps(r.json())
+    else:
+        text = r.text
+    hrefs = re.findall(r'(?:href=|"href":\s*)"([^"]+)"', text)
+    exts = (".xlsx", ".xls", ".csv", ".zip", ".json", ".geojson", ".gpkg")
+    links = sorted({urljoin(page_url, h) for h in hrefs if h.lower().split("?")[0].endswith(exts)
+                    or "collections/" in h})
+    return links
+
+
+def download(url: str, dest_dir: Path, retries: int = 4) -> Path:
+    """Descarga con reintentos: algunos portales cortan conexiones de vez en cuando."""
+    for attempt in range(1, retries + 1):
+        try:
+            return _download_once(url, dest_dir)
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if attempt == retries or (status is not None and status < 500 and status != 429):
+                raise
+            print(f"  · intento {attempt} fallido ({type(exc).__name__}); reintento en {15 * attempt} s")
+            time.sleep(15 * attempt)
+    raise RuntimeError("inalcanzable")
+
+
+def _download_once(url: str, dest_dir: Path) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True) as r:
+        r.raise_for_status()
+        name = filename_from(r, url)
+        path = dest_dir / name
+        with open(path, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1 << 20):
+                f.write(chunk)
+    if zipfile.is_zipfile(path) and not path.suffix == ".zip":
+        path = path.rename(path.with_suffix(".zip"))
+    return path
+
+
+def filename_from(resp: requests.Response, url: str) -> str:
+    cd = resp.headers.get("content-disposition", "")
+    m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', cd)
+    if m:
+        return m.group(1)
+    tail = url.rstrip("/").split("/")[-1].split("?")[0]
+    return tail if "." in tail else f"{tail or 'descarga'}.bin"
+
+
+def unzip(path: Path) -> list[str]:
+    if path.suffix != ".zip" or not zipfile.is_zipfile(path):
+        return []
+    with zipfile.ZipFile(path) as z:
+        z.extractall(path.parent)
+        return z.namelist()
+
+
+def main(only: list[str]) -> int:
+    sources = [s for s in load_sources() if not only or s["id"] in only]
+    manifest = {"ejecutado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "fuentes": {}}
+    failed_required = []
+
+    for src in sources:
+        sid = src["id"]
+        print(f"→ {sid}: {src['titulo']}")
+        entry = {"titulo": src["titulo"], "licencia": src.get("licencia"),
+                 "ficha": src.get("ficha")}
+        try:
+            if src.get("descubrir"):
+                entry["enlaces_descubiertos"] = discover_links(src["descubrir"])
+                print(f"  · {len(entry['enlaces_descubiertos'])} enlaces encontrados")
+            url = resolve_ckan(src) or src.get("url")
+            if not url and src.get("manual") and (ROOT / src["manual"]).exists():
+                entry.update(estado="ok", fichero=src["manual"], nota="fichero preparado a mano")
+                print(f"  ✓ {src['manual']} (preparado a mano)")
+            elif not url:
+                entry["estado"] = "sin_url"
+                print("  · sin URL fija todavía (revisar enlaces descubiertos)")
+            else:
+                path = download(url, RAW / sid)
+                entry.update(estado="ok", url=url, fichero=str(path.relative_to(ROOT)),
+                             bytes=path.stat().st_size, contenido=unzip(path)[:50])
+                print(f"  ✓ {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
+        except Exception as exc:
+            entry.update(estado="error", error=str(exc)[:500])
+            print(f"  ✗ {exc}")
+        if entry.get("estado") != "ok" and not src.get("opcional"):
+            failed_required.append(sid)
+        manifest["fuentes"][sid] = entry
+
+    RAW.mkdir(parents=True, exist_ok=True)
+    out = RAW / "manifest.json"
+    previous = json.loads(out.read_text()) if out.exists() and only else {"fuentes": {}}
+    previous["fuentes"].update(manifest["fuentes"])
+    previous["ejecutado"] = manifest["ejecutado"]
+    out.write_text(json.dumps(previous, ensure_ascii=False, indent=2))
+
+    print("\nResumen:")
+    for sid, e in manifest["fuentes"].items():
+        print(f"  {e['estado']:8} {sid}")
+    if failed_required:
+        print(f"\nFaltan fuentes obligatorias: {', '.join(failed_required)}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

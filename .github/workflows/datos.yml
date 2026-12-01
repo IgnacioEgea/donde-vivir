@@ -1,0 +1,95 @@
+# Descarga las fuentes, calcula los indicadores y guarda los datos de la web.
+# Se lanza a mano desde la pestaña Actions ("Run workflow"), sobre la rama que elijas,
+# y también al cambiar el código del pipeline en una rama que no sea main.
+name: Datos
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "pipeline/**"
+      - ".github/workflows/datos.yml"
+  workflow_dispatch:
+    inputs:
+      fuentes:
+        description: "Fuentes a descargar separadas por espacios (vacío = todas)"
+        required: false
+        default: ""
+      osm:
+        description: "Descargar también OpenStreetMap"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Descargar fuentes oficiales
+        # Sigue aunque falle alguna fuente: el informe dice cuáles faltan
+        continue-on-error: true
+        run: python pipeline/download.py ${{ inputs.fuentes }}
+
+      # Overpass falla a ratos: se guarda la última descarga buena de cada
+      # categoría y, si una consulta falla, se reutiliza la anterior
+      - name: Recuperar OpenStreetMap de la ejecución anterior
+        uses: actions/cache@v4
+        with:
+          path: data/raw/osm
+          key: osm-${{ github.run_id }}
+          restore-keys: osm-
+
+      - name: Descargar OpenStreetMap
+        # En un push no hay inputs: se descarga siempre
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
+        # Tope propio: si Overpass se cuelga, se sigue con lo que haya en caché
+        timeout-minutes: 40
+        continue-on-error: true
+        run: python -u pipeline/osm.py
+
+      - name: Revisar lo descargado
+        continue-on-error: true
+        run: python pipeline/inspect_raw.py
+
+      - name: Calcular indicadores
+        run: python pipeline/build.py
+
+      - name: Guardar informe de descarga
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datos-${{ github.run_number }}
+          path: |
+            data/raw/manifest.json
+            data/processed/
+          if-no-files-found: warn
+
+      - name: Subir los datos de la web a la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data/barrios.geojson web/data/distritos.geojson web/data/meta.json
+          # [skip ci]: los commits del bot no necesitan relanzar los tests (y
+          # GitHub los dejaría esperando aprobación en el pull request)
+          if git diff --cached --quiet; then
+            echo "Sin cambios en los datos"
+          else
+            git commit -m "Actualiza datos de barrios (ejecución ${{ github.run_number }}) [skip ci]"
+            # La rama puede haber avanzado mientras corría la descarga
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+            git push
+          fi

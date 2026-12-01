@@ -1,0 +1,13 @@
+{
+  "generado": "demo",
+  "demo": true,
+  "medias": {
+    "alquiler": 17.46,
+    "aire": 28.14,
+    "transporte": 256.88,
+    "ruido": 29.87,
+    "verde": 23.57,
+    "servicios": 52.22
+  },
+  "fuentes": []
+}

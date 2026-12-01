@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>¿Dónde vivir? · Madrid</title>
+  <meta name="description" content="Mapa interactivo que puntúa los 131 barrios de Madrid según lo que te importa: alquiler, aire, transporte, ruido, zonas verdes y servicios.">
+  <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141518" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="app">
+  <div id="demo-banner" class="banner" hidden></div>
+
+  <aside class="panel" id="panel">
+    <header class="brand">
+      <div class="brand__row">
+        <a class="brand__mark" href="./" aria-hidden="true" tabindex="-1">
+          <svg viewBox="0 0 32 32" width="32" height="32"><rect width="32" height="32" rx="9" fill="var(--s4)"/><path d="M8 22.5 13 9l5 9 3-5 3 9.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <div class="brand__text">
+          <h1><span data-i18n="title">¿Dónde vivir?</span> <span class="brand__city" data-i18n="city">Madrid</span></h1>
+        </div>
+        <button class="chip chip--lang" id="lang-toggle" type="button"></button>
+      </div>
+      <p class="brand__sub" data-i18n="subtitle"></p>
+    </header>
+
+    <div class="search" role="search">
+      <svg class="search__icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="search" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
+      <ul id="search-list" class="search__list" role="listbox" hidden></ul>
+    </div>
+
+    <section class="block">
+      <h2 class="eyebrow" data-i18n="profilesTitle"></h2>
+      <div id="profiles" class="profiles"></div>
+    </section>
+
+    <section class="block">
+      <h2 class="eyebrow" data-i18n="weightsTitle"></h2>
+      <div id="weights" class="weights"></div>
+    </section>
+
+    <section class="block">
+      <div class="block__head">
+        <h2 class="eyebrow" data-i18n="top5"></h2>
+      </div>
+      <ol id="top5" class="top5"></ol>
+      <p class="fine" data-i18n="top5Note"></p>
+    </section>
+
+    <footer class="panel__foot">
+      <a id="method-link" href="metodologia.html" data-i18n="methodology"></a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/IgnacioEgea/donde-vivir" target="_blank" rel="noopener" data-i18n="code"></a>
+      <span id="updated" class="fine"></span>
+    </footer>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map"></div>
+    <div class="legend" id="legend">
+      <span class="legend__title" data-i18n="legend"></span>
+      <div class="legend__ramp"></div>
+      <div class="legend__ends"><span data-i18n="legendLow"></span><span data-i18n="legendHigh"></span></div>
+      <div class="legend__hatch"><span class="hatch-swatch"></span><span data-i18n="legendHatch"></span></div>
+    </div>
+    <div class="tooltip" id="tooltip" hidden></div>
+
+    <aside class="card" id="card" hidden aria-live="polite"></aside>
+
+    <section class="compare" id="compare" hidden aria-labelledby="compare-title">
+      <div class="compare__head">
+        <h2 class="eyebrow" id="compare-title" data-i18n="compareTitle"></h2>
+        <button class="link" id="compare-clear" type="button" data-i18n="compareClear"></button>
+      </div>
+      <div id="compare-body" class="compare__body"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
