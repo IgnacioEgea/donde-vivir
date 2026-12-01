@@ -170,9 +170,14 @@ def main() -> int:
     # GeoJSON ligero para la web: geometría simplificada (~5 m) y 5 decimales
     web = barrios[["barrio_id", "geometry"]].merge(df.reset_index(), on="barrio_id")
     web["geometry"] = web.simplify(5, preserve_topology=True)
+    # Punto interior para colocar etiquetas y marcadores (el centroide puede caer fuera)
+    pts = web.representative_point().to_crs("EPSG:4326")
+    web["label_lon"], web["label_lat"] = pts.x.round(5), pts.y.round(5)
     web = web.to_crs("EPSG:4326")
     WEB.mkdir(parents=True, exist_ok=True)
     web.to_file(WEB / "barrios.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
+    if "distrito" in web.columns:
+        distritos(web).to_file(WEB / "distritos.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
 
     manifest = json.loads((RAW / "manifest.json").read_text()) if (RAW / "manifest.json").exists() else {}
     cfg = yaml.safe_load((Path(__file__).parent / "sources.yaml").read_text(encoding="utf-8"))
@@ -193,6 +198,19 @@ def main() -> int:
     for c in CRITERIOS:
         print(f"  {c:11} {df[f'{c}_valor'].notna().sum():3d} / {len(df)}")
     return 0
+
+
+def distritos(barrios: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Contornos de distrito para la web (se dibujan encima de los barrios).
+
+    Une los barrios de cada distrito con un pequeño buffer de ida y vuelta para
+    cerrar las rendijas que deja la simplificación entre barrios vecinos.
+    """
+    g = barrios[["distrito", "geometry"]].to_crs("EPSG:25830")
+    g["geometry"] = g.buffer(2)
+    d = g.dissolve(by="distrito").reset_index()
+    d["geometry"] = d.buffer(-2).simplify(15, preserve_topology=True)
+    return d.to_crs("EPSG:4326")
 
 
 if __name__ == "__main__":

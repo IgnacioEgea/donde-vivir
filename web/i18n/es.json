@@ -1,70 +1,95 @@
 {
   "title": "¿Dónde vivir?",
-  "subtitle": "Encuentra los barrios de Madrid que encajan contigo",
+  "city": "Madrid",
+  "subtitle": "Dinos qué te importa y te enseñamos qué barrios de Madrid encajan contigo.",
+  "language": "EN",
+  "languageName": "English",
+  "searchPlaceholder": "Buscar barrio o distrito",
+  "searchEmpty": "Sin resultados",
+  "profilesTitle": "Empieza por un perfil",
+  "profiles": {
+    "equilibrado": "Equilibrado",
+    "ahorro": "Ahorrar",
+    "familia": "Familia",
+    "sincoche": "Sin coche",
+    "calma": "Tranquilidad"
+  },
   "weightsTitle": "¿Qué te importa?",
-  "levels": [
-    "No me importa",
-    "Poco",
-    "Bastante",
-    "Mucho"
-  ],
+  "levels": ["Nada", "Poco", "Bastante", "Mucho"],
+  "levelsLong": ["No me importa", "Me importa poco", "Me importa bastante", "Me importa mucho"],
   "criteria": {
-    "alquiler": {
-      "name": "Precio del alquiler",
-      "unit": "€/m² al mes",
-      "hint": "Más barato, mejor"
-    },
-    "aire": {
-      "name": "Calidad del aire",
-      "unit": "µg/m³ de NO₂",
-      "hint": "Menos contaminación, mejor"
-    },
-    "transporte": {
-      "name": "Transporte público",
-      "unit": "salidas/h por km²",
-      "hint": "Más frecuencia cerca, mejor"
-    },
-    "ruido": {
-      "name": "Ruido",
-      "unit": "% de superficie > 65 dB",
-      "hint": "Más tranquilo, mejor"
-    },
-    "verde": {
-      "name": "Zonas verdes",
-      "unit": "m² por habitante",
-      "hint": "Más parque cerca, mejor"
-    },
-    "servicios": {
-      "name": "Servicios",
-      "unit": "índice 0-100",
-      "hint": "Tiendas, salud y colegios"
-    }
+    "alquiler": { "name": "Alquiler", "unit": "€/m² al mes", "hint": "Más barato, mejor" },
+    "aire": { "name": "Calidad del aire", "unit": "µg/m³ de NO₂", "hint": "Menos contaminación" },
+    "transporte": { "name": "Transporte público", "unit": "salidas/h por km²", "hint": "Más frecuencia cerca" },
+    "ruido": { "name": "Ruido", "unit": "% del área > 65 dB", "hint": "Más tranquilo, mejor" },
+    "verde": { "name": "Zonas verdes", "unit": "m² por habitante", "hint": "Más parque cerca" },
+    "servicios": { "name": "Servicios", "unit": "índice 0-100", "hint": "Tiendas, salud, colegios" }
   },
   "top5": "Tus 5 barrios",
+  "top5Note": "Sin contar zonas casi sin viviendas.",
   "score": "Encaje",
+  "outOf": "/100",
   "legend": "Encaje con tus preferencias",
   "legendLow": "Menos",
   "legendHigh": "Más",
+  "legendHatch": "Casi sin viviendas",
   "vsMean": "vs. media de Madrid",
   "better": "mejor",
   "worse": "peor",
+  "same": "en la media",
   "noData": "Sin datos",
-  "compareAdd": "Comparar",
-  "compareRemove": "Quitar",
+  "rank": "Puesto {n} de {total}",
+  "population": "Habitantes",
+  "density": "hab/km²",
+  "whyTitle": "Cómo puntúa en cada criterio",
+  "whyHint": "Barra: 0-100, donde 100 es lo mejor de Madrid. Línea: media de la ciudad.",
+  "weightIs": "Tu importancia: {w}",
+  "airNote": "Estación de medición más cercana a {d} m: el dato es una estimación.",
+  "compareAdd": "Añadir al comparador",
+  "compareRemove": "Quitar del comparador",
   "compareTitle": "Comparador",
-  "compareHint": "Añade hasta 3 barrios desde su ficha",
+  "compareHint": "Añade hasta 3 barrios desde su ficha.",
   "compareClear": "Vaciar",
+  "compareBest": "Mejor de la comparación",
+  "share": "Copiar enlace",
+  "copied": "Enlace copiado",
   "close": "Cerrar",
   "methodology": "Metodología",
+  "code": "Código en GitHub",
+  "updated": "Datos generados el {d}",
   "demoBanner": "Datos de prueba: los barrios y valores son inventados mientras se preparan los datos reales.",
-  "rank": "puesto {n} de {total}",
-  "methodBody": [
-    "Cada barrio tiene un indicador por criterio, calculado a partir de datos abiertos oficiales y de OpenStreetMap.",
-    "Los indicadores se pasan a una escala de 0 a 100, donde 100 es siempre lo mejor. Antes se recortan los valores extremos (percentiles 5 y 95) para que un barrio atípico no aplaste al resto.",
-    "La nota de encaje es la media de los seis indicadores ponderada con la importancia que eliges (de 0 a 3). Si todos están en «No me importa», cuentan igual.",
-    "Los datos tienen fechas distintas: consulta cada fuente abajo."
-  ],
-  "sources": "Fuentes",
-  "language": "English",
-  "lowDensity": "Zona con muy pocas viviendas (monte, parques o equipamientos). Se muestra en el mapa, pero no entra en el top 5."
+  "lowDensity": "Zona con muy pocas viviendas (monte, parques o equipamientos). Se ve en el mapa, pero no entra en tu top 5.",
+  "mapLabel": "Mapa de los barrios de Madrid coloreados según tu encaje",
+  "backToMap": "Volver al mapa",
+  "method": {
+    "title": "Cómo se calcula el encaje",
+    "lead": "Cada barrio de Madrid tiene seis indicadores sacados de datos abiertos. Tú decides cuánto pesa cada uno y el mapa se recalcula en tu navegador.",
+    "steps": [
+      { "h": "1. Un indicador por criterio", "p": "Para cada uno de los 131 barrios se calcula un único valor por criterio, siempre en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto." },
+      { "h": "2. Escala de 0 a 100", "p": "Los valores se recortan a los percentiles 5 y 95, para que un barrio atípico no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor." },
+      { "h": "3. Tus pesos", "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje es la media de los seis indicadores ponderada con esos pesos. Si todo está en «nada», cuentan igual." },
+      { "h": "4. Top 5 y colores", "p": "El top 5 son los cinco barrios con más encaje, sin contar las zonas con menos de 500 habitantes por km² (El Pardo, el aeropuerto…), que se ven rayadas en el mapa. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de los barrios." }
+    ],
+    "tableTitle": "Indicadores y fuentes",
+    "tableHead": ["Criterio", "Indicador", "Fuente", "Mejor si"],
+    "rows": {
+      "alquiler": ["Mediana del alquiler en €/m² al mes, de sección censal a barrio, ponderada por número de viviendas en alquiler", "SERPAVI 2024, Ministerio de Vivienda", "Más bajo"],
+      "aire": ["Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)", "Calidad del aire, datos horarios, Ayuntamiento de Madrid", "Más bajo"],
+      "transporte": ["Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro y cercanías), por km²", "GTFS de EMT y CRTM", "Más alto"],
+      "ruido": ["Porcentaje de la superficie con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021", "Más bajo"],
+      "verde": ["m² de zona verde por habitante, contando parques dentro del barrio o a menos de 300 m", "OpenStreetMap y padrón", "Más alto"],
+      "servicios": ["Media de cinco categorías por 1.000 habitantes: supermercados, farmacias, centros de salud, colegios y mercados", "OpenStreetMap y padrón", "Más alto"]
+    },
+    "whyNo2": "¿Por qué NO₂ y no partículas? Es el contaminante que miden todas las estaciones de Madrid y el que más cambia de un barrio a otro. Las PM2,5 solo se miden en unas pocas estaciones.",
+    "limitsTitle": "Limitaciones",
+    "limits": [
+      "El alquiler del SERPAVI sale de los contratos declarados en el IRPF, no de los anuncios: suele estar por debajo de lo que piden hoy los portales.",
+      "El aire se estima entre estaciones. Cuanto más lejos queda la estación más cercana, menos fiable es el dato (la ficha lo avisa).",
+      "OpenStreetMap depende de lo que haya mapeado la comunidad: algún comercio o parque puede faltar.",
+      "Las fuentes tienen fechas distintas (ruido 2021, alquiler 2024, aire 2025). Cada una se indica abajo.",
+      "Un barrio grande puede tener zonas muy distintas entre sí; aquí se resume en un solo valor."
+    ],
+    "sourcesTitle": "Fuentes y licencias",
+    "downloaded": "descargado el {d}"
+  }
 }
