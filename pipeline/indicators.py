@@ -228,6 +228,29 @@ def _secs(t: pd.Series) -> pd.Series:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
+def _informative_frequencies(freq: pd.DataFrame, st: pd.DataFrame) -> set[str]:
+    """Viajes que tienen fila en frequencies.txt pero son viajes reales con horario.
+
+    En un viaje por frecuencia de verdad (metro), stop_times es una plantilla
+    que suele empezar a las 00:00 y el viaje tiene varias franjas. La EMT, desde
+    diciembre de 2026, publica cada viaje real con su hora de salida y le añade
+    una única fila de frecuencia con el intervalo de esa franja, solo como dato.
+    Si se expandieran, cada viaje contaría como decenas de salidas (el indicador
+    de transporte se multiplicó por 10). Se tratan como horario fijo los viajes
+    con una sola franja cuya primera salida cae dentro de esa franja.
+    """
+    if freq.empty:
+        return set()
+    one = freq[~freq["trip_id"].duplicated(keep=False)]
+    first = (st[st["trip_id"].isin(one["trip_id"])]
+             .assign(s=lambda d: _secs(d["departure_time"]))
+             .groupby("trip_id")["s"].min())
+    one = one.assign(a=_secs(one["start_time"]).values, b=_secs(one["end_time"]).values,
+                     first=one["trip_id"].map(first).values)
+    inside = one[(one["first"] > 0) & (one["first"] >= one["a"]) & (one["first"] <= one["b"])]
+    return set(inside["trip_id"])
+
+
 def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
     """Salidas por hora de cada parada en la franja indicada de un martes típico.
 
@@ -249,6 +272,7 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
         freq = freq[freq["trip_id"].isin(trips["trip_id"])]
     except (FileNotFoundError, ValueError):
         freq = pd.DataFrame(columns=["trip_id", "start_time", "end_time", "headway_secs"])
+    freq = freq[~freq["trip_id"].isin(_informative_frequencies(freq, st))]
 
     # 1) Viajes con horario fijo
     fixed = st[~st["trip_id"].isin(freq["trip_id"])]
@@ -257,15 +281,6 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
     counts = [fixed.groupby(["stop_id", "route_type"]).size().rename("n")]
 
     # 2) Viajes por frecuencia: salidas en la franja = solape / intervalo
-    if len(freq):  # TEMPORAL: diagnóstico del GTFS de la EMT
-        dbg = freq.merge(trips, on="trip_id")
-        dbg = dbg.assign(dur=_secs(dbg["end_time"]) - _secs(dbg["start_time"]))
-        print(f"    [debug] {zip_path.parent.name} frequencies.txt:\n{dbg.head(8).to_string()}")
-        print(f"    [debug] duración ventana (s): {dbg['dur'].describe().round(0).to_dict()}")
-        print(f"    [debug] headway (s): {dbg['headway_secs'].astype(float).describe().round(0).to_dict()}")
-        print(f"    [debug] viajes por ruta: {dbg.groupby('route_id').size().describe().round(0).to_dict()}")
-        first = st.sort_values("departure_time").groupby("trip_id")["departure_time"].first()
-        print(f"    [debug] primera salida de 5 viajes con frecuencia: {first.reindex(dbg['trip_id'].head(5)).to_dict()}")
     if len(freq):
         f = freq.assign(a=_secs(freq["start_time"]), b=_secs(freq["end_time"]),
                         h=freq["headway_secs"].astype(float))
