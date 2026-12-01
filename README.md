@@ -2,6 +2,8 @@
 
 Mapa interactivo que puntúa los **131 barrios de Madrid** según lo que le importa a cada persona: precio del alquiler, calidad del aire, transporte público, ruido, zonas verdes y servicios. Mueves la importancia de cada criterio y el mapa se recolorea al momento, con un top 5, una ficha por barrio y un comparador.
 
+**[Ver la web → donde-vivir.vercel.app](https://donde-vivir.vercel.app)**
+
 ![Mapa de Madrid coloreado según el encaje de cada barrio, con el panel de preferencias y el top 5](docs/capturas/mapa.png)
 
 | Ficha y comparador | Modo oscuro, en inglés | Móvil |
@@ -88,7 +90,7 @@ Genera `data/external/serpavi_madrid_secciones.csv` y `data/external/secciones_m
 
 ## Publicación
 
-Web estática: en Vercel o Cloudflare Pages basta con indicar `web` como directorio raíz, sin comando de build.
+Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: el proyecto usa `web` como directorio raíz, sin comando de build, y cada push a `main` despliega solo.
 
 ## Licencias y atribución
 
