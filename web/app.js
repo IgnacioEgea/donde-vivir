@@ -93,9 +93,6 @@ function writeHash() {
 // ------------------------------------------------------------------ mapa
 let map;
 const labelBefore = () => map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-// Los barrios se dibujan bajo calles y edificios del mapa base, para que se lean encima
-const fillBefore = () => map.getStyle().layers.find((l) =>
-  ["transportation", "building"].includes(l["source-layer"]))?.id ?? labelBefore();
 
 const blankStyle = () => ({
   version: 8, sources: {},
@@ -154,10 +151,11 @@ function addLayers() {
   if (state.distritos) map.addSource("distritos", { type: "geojson", data: state.distritos });
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage(), { pixelRatio: 2 });
 
-  const under = fillBefore(), over = labelBefore();
+  // Los barrios van sobre calles y edificios (semitransparentes) y bajo los nombres del mapa base
+  const under = labelBefore(), over = labelBefore();
   map.addLayer({ id: "barrios-fill", type: "fill", source: "barrios",
     filter: ["!=", ["get", "baja_densidad"], true],
-    paint: { "fill-opacity": 0.88, "fill-opacity-transition": { duration: 0 } } }, under);
+    paint: { "fill-opacity": 0.82, "fill-opacity-transition": { duration: 0 } } }, under);
   // Zonas casi sin viviendas: fondo neutro rayado (no compiten por el top 5)
   map.addLayer({ id: "barrios-low", type: "fill", source: "barrios",
     filter: ["==", ["get", "baja_densidad"], true], paint: { "fill-color": cssVar("--surface-2"), "fill-opacity": 0.9 } }, under);
