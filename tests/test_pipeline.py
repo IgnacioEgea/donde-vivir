@@ -174,6 +174,42 @@ def test_gtfs_frequencies(tmp_path):
     assert out["s1"] == pytest.approx(12) and out["s2"] == pytest.approx(12)
 
 
+def test_gtfs_informative_frequencies(tmp_path):
+    """EMT: viajes reales con su hora y una fila de frecuencia informativa → no se expanden."""
+    z = tmp_path / "emt.zip"
+    trips = "".join(f"L1,LAB,t{i}\n" for i in range(4))
+    st = "".join(f"t{i},07:{i * 15:02d}:00,07:{i * 15:02d}:00,s1,1\n" for i in range(4))
+    freq = "".join(f"t{i},07:00:00,07:59:59,900\n" for i in range(4))
+    files = {
+        "stops.txt": "stop_id,stop_lat,stop_lon\ns1,40.4,-3.7\n",
+        "routes.txt": "route_id,route_type\nL1,3\n",
+        "trips.txt": "route_id,service_id,trip_id\n" + trips,
+        "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                        "LAB,1,1,1,1,1,0,0,20261101,20261231\n",
+        "stop_times.txt": "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + st,
+        "frequencies.txt": "trip_id,start_time,end_time,headway_secs\n" + freq,
+    }
+    with zipfile.ZipFile(z, "w") as zz:
+        for name, txt in files.items():
+            zz.writestr(name, txt)
+    out = ind.departures_per_hour(z).set_index("stop_id")["salidas_hora"]
+    # 4 salidas reales entre 7 y 9 h → 2 salidas/h (expandidas serían 4 × 4 / 2 = 8)
+    assert out["s1"] == pytest.approx(2)
+
+
+def test_service_day_ignores_overlap(tmp_path):
+    """Horario viejo y nuevo solapados un martes: no se cuentan los dos a la vez."""
+    z = tmp_path / "emt.zip"
+    cal = ("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+           "VIEJO,1,1,1,1,1,0,0,20261101,20261201\n"
+           "NUEVO,1,1,1,1,1,0,0,20261201,20261231\n")
+    with zipfile.ZipFile(z, "w") as zz:
+        zz.writestr("calendar.txt", cal)
+    day, active = ind._service_day(z)
+    assert len(active) == 1
+    assert day != "20261201"
+
+
 def test_poblacion_from_panel(raw):
     """El Panel usa '11.0' como código de barrio y el shapefile '011'."""
     (raw / "raw" / "poblacion").mkdir()

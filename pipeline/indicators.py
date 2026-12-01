@@ -178,7 +178,16 @@ def _read_gtfs(zip_path: Path, name: str, **kw) -> pd.DataFrame:
 
 
 def _service_day(zip_path: Path) -> tuple[str, set[str]]:
-    """Elige el martes con más servicios activos y devuelve (fecha, service_ids)."""
+    """Elige un martes típico y devuelve (fecha, service_ids).
+
+    Un martes típico es el que tiene la combinación de servicios que más se
+    repite entre todos los martes del calendario. No vale "el martes con más
+    servicios": cuando un operador publica el horario nuevo antes de que caduque
+    el viejo, el día en que se solapan tiene los dos activos y las salidas salen
+    duplicadas (la EMT, el 1/12/2026, multiplicó por 10 el indicador).
+    Si dos combinaciones empatan, gana la que tiene más servicios y luego la más
+    reciente.
+    """
     services: dict[str, set[str]] = {}
     try:
         cal = _read_gtfs(zip_path, "calendar.txt")
@@ -198,10 +207,17 @@ def _service_day(zip_path: Path) -> tuple[str, set[str]]:
             (s.add if r["exception_type"] == "1" else s.discard)(r["service_id"])
     except FileNotFoundError:
         pass
+    services = {d: s for d, s in services.items() if s}
     if not services:
         raise ValueError(f"{zip_path.name}: sin calendario utilizable")
-    day = max(services, key=lambda k: len(services[k]))
-    return day, services[day]
+    by_set: dict[frozenset, list[str]] = {}
+    for d in sorted(services):
+        by_set.setdefault(frozenset(services[d]), []).append(d)
+    best = max(by_set, key=lambda k: (len(by_set[k]), len(k), by_set[k][-1]))
+    # De esos martes, el primero a partir de hoy (o el último si ya pasaron todos)
+    today = pd.Timestamp.today().strftime("%Y%m%d")
+    day = next((d for d in by_set[best] if d >= today), by_set[best][-1])
+    return day, set(best)
 
 
 def _secs(t: pd.Series) -> pd.Series:
@@ -210,6 +226,29 @@ def _secs(t: pd.Series) -> pd.Series:
         return pd.Series(dtype="int64", index=t.index)
     parts = t.str.strip().str.split(":", expand=True).astype(int)
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
+def _informative_frequencies(freq: pd.DataFrame, st: pd.DataFrame) -> set[str]:
+    """Viajes que tienen fila en frequencies.txt pero son viajes reales con horario.
+
+    En un viaje por frecuencia de verdad (metro), stop_times es una plantilla
+    que suele empezar a las 00:00 y el viaje tiene varias franjas. La EMT, desde
+    diciembre de 2026, publica cada viaje real con su hora de salida y le añade
+    una única fila de frecuencia con el intervalo de esa franja, solo como dato.
+    Si se expandieran, cada viaje contaría como decenas de salidas (el indicador
+    de transporte se multiplicó por 10). Se tratan como horario fijo los viajes
+    con una sola franja cuya primera salida cae dentro de esa franja.
+    """
+    if freq.empty:
+        return set()
+    one = freq[~freq["trip_id"].duplicated(keep=False)]
+    first = (st[st["trip_id"].isin(one["trip_id"])]
+             .assign(s=lambda d: _secs(d["departure_time"]))
+             .groupby("trip_id")["s"].min())
+    one = one.assign(a=_secs(one["start_time"]).values, b=_secs(one["end_time"]).values,
+                     first=one["trip_id"].map(first).values)
+    inside = one[(one["first"] > 0) & (one["first"] >= one["a"]) & (one["first"] <= one["b"])]
+    return set(inside["trip_id"])
 
 
 def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
@@ -233,6 +272,7 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
         freq = freq[freq["trip_id"].isin(trips["trip_id"])]
     except (FileNotFoundError, ValueError):
         freq = pd.DataFrame(columns=["trip_id", "start_time", "end_time", "headway_secs"])
+    freq = freq[~freq["trip_id"].isin(_informative_frequencies(freq, st))]
 
     # 1) Viajes con horario fijo
     fixed = st[~st["trip_id"].isin(freq["trip_id"])]
@@ -259,6 +299,10 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
     out = out.merge(stops, on="stop_id")
     out["fuente"] = zip_path.parent.name
     out["dia"] = day
+    # Diagnóstico en el log: ayuda a ver de un vistazo si un feed cambia de escala
+    print(f"    {zip_path.parent.name}: {len(active)} servicios, {len(trips)} viajes, "
+          f"{len(freq)} filas de frecuencia, {len(out)} paradas, "
+          f"{out['salidas_hora'].sum():,.0f} salidas/h en total, máx. {out['salidas_hora'].max():,.0f} en una parada")
     return out
 
 
