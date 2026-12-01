@@ -214,7 +214,9 @@ def _service_day(zip_path: Path) -> tuple[str, set[str]]:
     for d in sorted(services):
         by_set.setdefault(frozenset(services[d]), []).append(d)
     best = max(by_set, key=lambda k: (len(by_set[k]), len(k), by_set[k][-1]))
-    day = by_set[best][-1]
+    # De esos martes, el primero a partir de hoy (o el último si ya pasaron todos)
+    today = pd.Timestamp.today().strftime("%Y%m%d")
+    day = next((d for d in by_set[best] if d >= today), by_set[best][-1])
     return day, set(best)
 
 
@@ -273,6 +275,10 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
     out = out.merge(stops, on="stop_id")
     out["fuente"] = zip_path.parent.name
     out["dia"] = day
+    # Diagnóstico en el log: ayuda a ver de un vistazo si un feed cambia de escala
+    print(f"    {zip_path.parent.name}: {len(active)} servicios, {len(trips)} viajes, "
+          f"{len(freq)} filas de frecuencia, {len(out)} paradas, "
+          f"{out['salidas_hora'].sum():,.0f} salidas/h en total, máx. {out['salidas_hora'].max():,.0f} en una parada")
     return out
 
 
