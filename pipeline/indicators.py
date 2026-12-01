@@ -257,6 +257,15 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
     counts = [fixed.groupby(["stop_id", "route_type"]).size().rename("n")]
 
     # 2) Viajes por frecuencia: salidas en la franja = solape / intervalo
+    if len(freq):  # TEMPORAL: diagnóstico del GTFS de la EMT
+        dbg = freq.merge(trips, on="trip_id")
+        dbg = dbg.assign(dur=_secs(dbg["end_time"]) - _secs(dbg["start_time"]))
+        print(f"    [debug] {zip_path.parent.name} frequencies.txt:\n{dbg.head(8).to_string()}")
+        print(f"    [debug] duración ventana (s): {dbg['dur'].describe().round(0).to_dict()}")
+        print(f"    [debug] headway (s): {dbg['headway_secs'].astype(float).describe().round(0).to_dict()}")
+        print(f"    [debug] viajes por ruta: {dbg.groupby('route_id').size().describe().round(0).to_dict()}")
+        first = st.sort_values("departure_time").groupby("trip_id")["departure_time"].first()
+        print(f"    [debug] primera salida de 5 viajes con frecuencia: {first.reindex(dbg['trip_id'].head(5)).to_dict()}")
     if len(freq):
         f = freq.assign(a=_secs(freq["start_time"]), b=_secs(freq["end_time"]),
                         h=freq["headway_secs"].astype(float))
