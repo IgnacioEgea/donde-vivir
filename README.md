@@ -2,7 +2,21 @@
 
 Mapa interactivo que puntúa los **131 barrios de Madrid** según lo que le importa a cada persona: precio del alquiler, calidad del aire, transporte público, ruido, zonas verdes y servicios. Mueves la importancia de cada criterio y el mapa se recolorea al momento, con un top 5, una ficha por barrio y un comparador.
 
-> Estado: en construcción. La web funciona con **datos de prueba** hasta que el pipeline descargue los datos reales.
+![Mapa de Madrid coloreado según el encaje de cada barrio, con el panel de preferencias y el top 5](docs/capturas/mapa.png)
+
+| Ficha y comparador | Modo oscuro, en inglés | Móvil |
+|---|---|---|
+| ![Ficha de Los Jerónimos y comparador de tres barrios](docs/capturas/ficha-comparador.png) | ![La web en inglés y modo oscuro](docs/capturas/oscuro-ingles.png) | ![Vista en móvil](docs/capturas/movil.png) |
+
+## Qué puedes hacer
+
+- **Elegir qué te importa**: seis criterios con cuatro niveles (nada, poco, bastante, mucho), o empezar por un perfil (ahorrar, familia, sin coche, tranquilidad…).
+- **Ver el mapa recolorearse** al momento, por quintiles de encaje, con tus 5 barrios numerados. Las zonas casi sin viviendas (< 500 hab/km²) aparecen rayadas y no entran en el top 5.
+- **Abrir la ficha de un barrio**: nota de 0 a 100, puesto, y el valor real de cada criterio frente a la media de Madrid.
+- **Comparar** hasta 3 barrios lado a lado.
+- **Compartir** el resultado: los pesos, el barrio abierto y el comparador viajan en el enlace.
+- **Leer la [metodología](web/metodologia.html)**: indicadores, fuentes, licencias y limitaciones.
+- En **español e inglés**, con modo claro y oscuro.
 
 ## Cómo funciona
 

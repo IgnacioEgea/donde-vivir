@@ -1,128 +1,197 @@
 // ¿Dónde vivir? · mapa de barrios de Madrid
-// Sin dependencias de build: MapLibre se carga desde CDN en index.html.
+// Sin build: MapLibre se carga desde CDN en index.html; el resto son módulos ES.
 
-const CRITERIA = ["alquiler", "aire", "transporte", "ruido", "verde", "servicios"];
-// true = "más alto es mejor" (para colorear la diferencia con la media)
+import {
+  CRITERIA, $, getJSON, esc, initialLang, loadLang, numberFormatter, dateFormatter,
+} from "./common.js";
+
+// true = "más alto es mejor" en el valor real (para decir si la diferencia con la media es buena)
 const HIGHER_IS_BETTER = { alquiler: false, aire: false, transporte: true, ruido: false, verde: true, servicios: true };
+const PROFILES = {
+  equilibrado: { alquiler: 2, aire: 2, transporte: 2, ruido: 2, verde: 2, servicios: 2 },
+  ahorro: { alquiler: 3, aire: 1, transporte: 2, ruido: 1, verde: 1, servicios: 1 },
+  familia: { alquiler: 2, aire: 2, transporte: 1, ruido: 2, verde: 3, servicios: 3 },
+  sincoche: { alquiler: 2, aire: 1, transporte: 3, ruido: 1, verde: 1, servicios: 2 },
+  calma: { alquiler: 1, aire: 3, transporte: 1, ruido: 3, verde: 2, servicios: 1 },
+};
 const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
-// Si el mapa base no carga (sin red, bloqueo…), se usa un fondo liso del color del tema
-const blankStyle = () => ({ version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--bg") } }] });
+const AIR_FAR_M = 2000; // a partir de aquí la ficha avisa de que el aire es poco fiable
+const MAX_COMPARE = 3;
+const DECIMALS = { alquiler: 1, aire: 1, transporte: 0, ruido: 0, verde: 0, servicios: 0 };
 
 const state = {
-  lang: localGet("lang") || "es",  // español por defecto
-  weights: Object.fromEntries(CRITERIA.map((c) => [c, 2])),
-  t: null, data: null, meta: null, byId: new Map(), scores: new Map(), ranking: [],
+  lang: initialLang(),
+  weights: { ...PROFILES.equilibrado },
+  t: null, data: null, meta: null, distritos: null,
+  byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
 };
+let fmt = numberFormatter(state.lang);
+let fmtDate = dateFormatter(state.lang);
 
-// ------------------------------------------------------------------ utilidades
-function localGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
-function localSet(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } }
-const $ = (s) => document.querySelector(s);
-const fmt = (v, d = 1) => v == null || Number.isNaN(v) ? "–" :
-  Number(v).toLocaleString(state.lang === "es" ? "es-ES" : "en-GB", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const isDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+const isMobile = () => matchMedia("(max-width: 820px)").matches;
+const ramp = () => ["--s1", "--s2", "--s3", "--s4", "--s5"].map(cssVar);
+const props = (id) => state.byId.get(id).properties;
+const tpl = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
-async function getJSON(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return r.json();
-}
-
+// ------------------------------------------------------------------ cálculo
 // Misma fórmula que pipeline/normalize.py → score()
-function score(props, weights) {
+export function score(p, weights) {
   let w = CRITERIA.map((c) => weights[c] || 0);
   if (w.every((x) => x === 0)) w = w.map(() => 1);
   let num = 0, den = 0;
   CRITERIA.forEach((c, i) => {
-    const v = props[`${c}_norm`];
+    const v = p[`${c}_norm`];
     if (v != null && !Number.isNaN(v)) { num += v * w[i]; den += w[i]; }
   });
   return den ? Math.round((num / den) * 10) / 10 : null;
 }
 
-// ------------------------------------------------------------------ carga
-async function loadData() {
-  try {
-    const [data, meta] = await Promise.all([getJSON("data/barrios.geojson"), getJSON("data/meta.json")]);
-    return { data, meta };
-  } catch {
-    const [data, meta] = await Promise.all([getJSON("data/barrios-demo.geojson"), getJSON("data/meta-demo.json")]);
-    return { data, meta };
-  }
-}
-
-async function loadLang(lang) {
-  state.t = await getJSON(`i18n/${lang}.json`);
-  state.lang = lang;
-  document.documentElement.lang = lang;
-  localSet("lang", lang);
-  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = state.t[el.dataset.i18n] ?? ""; });
-  $("#lang-toggle").textContent = state.t.language;
-  document.title = `${state.t.title} · Madrid`;
-  $("#demo-banner").textContent = state.t.demoBanner;
-}
-
-// ------------------------------------------------------------------ cálculo
 function recompute() {
   state.scores.clear();
   for (const f of state.data.features) state.scores.set(f.properties.barrio_id, score(f.properties, state.weights));
-  state.ranking = [...state.scores.entries()].filter(([, s]) => s != null).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  state.ranking = [...state.scores.entries()].filter(([, s]) => s != null)
+    .sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  state.eligible = state.ranking.filter((id) => !props(id).baja_densidad);
 }
 
 // Cortes por quintiles de la puntuación actual → 5 clases de color
 function breaks() {
   const vals = state.ranking.map((id) => state.scores.get(id)).sort((a, b) => a - b);
   const raw = [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.floor(q * (vals.length - 1))] ?? 50);
-  // MapLibre exige cortes estrictamente crecientes
-  for (let i = 1; i < raw.length; i++) if (raw[i] <= raw[i - 1]) raw[i] = raw[i - 1] + 0.01;
+  for (let i = 1; i < raw.length; i++) if (raw[i] <= raw[i - 1]) raw[i] = raw[i - 1] + 0.01; // MapLibre exige cortes crecientes
   return raw;
+}
+function classColor(s) {
+  if (s == null) return cssVar("--line");
+  const b = breaks(), r = ramp();
+  return r[b.filter((x) => s >= x).length];
+}
+
+// ------------------------------------------------------------------ URL (enlace compartible)
+// #w=232122&b=171&c=171,045 → pesos en el orden de CRITERIA, barrio abierto, comparador
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const w = h.get("w");
+  if (w && /^[0-3]{6}$/.test(w)) CRITERIA.forEach((c, i) => { state.weights[c] = Number(w[i]); });
+  const c = (h.get("c") || "").split(",").filter((id) => state.byId.has(id)).slice(0, MAX_COMPARE);
+  state.compare = c;
+  const b = h.get("b");
+  return b && state.byId.has(b) ? b : null;
+}
+function writeHash() {
+  const h = new URLSearchParams();
+  h.set("w", CRITERIA.map((c) => state.weights[c]).join(""));
+  if (state.selected) h.set("b", state.selected);
+  if (state.compare.length) h.set("c", state.compare.join(","));
+  history.replaceState(null, "", `#${h.toString().replace(/%2C/g, ",")}`);
 }
 
 // ------------------------------------------------------------------ mapa
 let map;
-const ramp = () => ["--s1", "--s2", "--s3", "--s4", "--s5"].map(cssVar);
+const labelBefore = () => map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+// Los barrios se dibujan bajo calles y edificios del mapa base, para que se lean encima
+const fillBefore = () => map.getStyle().layers.find((l) =>
+  ["transportation", "building"].includes(l["source-layer"]))?.id ?? labelBefore();
+
+const blankStyle = () => ({
+  version: 8, sources: {},
+  layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--map-bg") } }],
+});
+
+function dataBounds() {
+  const b = new maplibregl.LngLatBounds();
+  for (const f of state.data.features) eachCoord(f.geometry, (pt) => b.extend(pt));
+  return b;
+}
+function eachCoord(g, fn) {
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+  polys.forEach((poly) => poly[0].forEach(fn));
+}
+function mapPadding() {
+  if (isMobile()) return { top: 16, bottom: 16, left: 16, right: 16 };
+  return { top: 40, bottom: 40, left: 40, right: state.selected ? 400 : 40 };
+}
 
 function initMap() {
   map = new maplibregl.Map({
     container: "map",
     style: isDark() ? STYLE_DARK : STYLE_LIGHT,
-    center: [-3.7038, 40.4168], zoom: 10.6, minZoom: 9, maxZoom: 16,
-    attributionControl: { compact: true },
+    bounds: dataBounds(), fitBoundsOptions: { padding: 24 },
+    minZoom: 8.5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
+    attributionControl: { compact: true, customAttribution: "Datos: Ayto. de Madrid, MIVAU, CRTM, EMT, © OpenStreetMap" },
   });
+  map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  map.getCanvas().setAttribute("aria-label", state.t.mapLabel);
+
+  // Si el mapa base no carga (sin red, bloqueo…) se usa un fondo liso del tema
   let ready = false;
-  const fallback = setTimeout(() => { if (!ready) map.setStyle(blankStyle()); }, 6000);
-  map.on("load", () => { ready = true; clearTimeout(fallback); addLayers(); });
-  map.on("style.load", () => { if (!map.getSource("barrios")) { ready = true; clearTimeout(fallback); addLayers(); } });
+  const useBlank = () => { if (!ready) { ready = true; map.setStyle(blankStyle()); } };
+  const fallback = setTimeout(useBlank, 5000);
+  map.on("error", (e) => { if (!map.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message))) useBlank(); });
+  map.on("style.load", () => { ready = true; clearTimeout(fallback); addLayers(); });
+}
+
+function hatchImage() {
+  const size = 8, c = document.createElement("canvas");
+  c.width = c.height = size * 2;
+  const g = c.getContext("2d");
+  g.scale(2, 2);
+  g.strokeStyle = cssVar("--hatch"); g.lineWidth = 1.2;
+  g.beginPath();
+  for (let i = -size; i <= size; i += 4) { g.moveTo(i, size); g.lineTo(i + size, 0); }
+  g.stroke();
+  return g.getImageData(0, 0, size * 2, size * 2);
 }
 
 function addLayers() {
   if (map.getSource("barrios")) return;
   map.addSource("barrios", { type: "geojson", data: state.data, promoteId: "barrio_id" });
-  const firstSymbol = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-  map.addLayer({ id: "barrios-fill", type: "fill", source: "barrios", paint: { "fill-opacity": 0.78 } }, firstSymbol);
+  if (state.distritos) map.addSource("distritos", { type: "geojson", data: state.distritos });
+  if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage(), { pixelRatio: 2 });
+
+  const under = fillBefore(), over = labelBefore();
+  map.addLayer({ id: "barrios-fill", type: "fill", source: "barrios",
+    filter: ["!=", ["get", "baja_densidad"], true],
+    paint: { "fill-opacity": 0.88, "fill-opacity-transition": { duration: 0 } } }, under);
+  // Zonas casi sin viviendas: fondo neutro rayado (no compiten por el top 5)
+  map.addLayer({ id: "barrios-low", type: "fill", source: "barrios",
+    filter: ["==", ["get", "baja_densidad"], true], paint: { "fill-color": cssVar("--surface-2"), "fill-opacity": 0.9 } }, under);
+  map.addLayer({ id: "barrios-hatch", type: "fill", source: "barrios",
+    filter: ["==", ["get", "baja_densidad"], true], paint: { "fill-pattern": "hatch" } }, under);
   map.addLayer({ id: "barrios-line", type: "line", source: "barrios",
-    paint: { "line-color": cssVar("--surface"), "line-width": 1 } }, firstSymbol);
+    paint: { "line-color": cssVar("--map-line"), "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 14, 1.4] } }, over);
+  if (state.distritos) map.addLayer({ id: "distritos-line", type: "line", source: "distritos",
+    paint: { "line-color": cssVar("--map-district"), "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 14, 2.4] } }, over);
   map.addLayer({ id: "barrios-focus", type: "line", source: "barrios",
     paint: { "line-color": cssVar("--ink"),
       "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 3,
-        ["boolean", ["feature-state", "hover"], false], 2, 0] } });
+        ["boolean", ["feature-state", "hover"], false], 1.8, 0] } });
   paint();
+  if (state.selected) map.setFeatureState({ source: "barrios", id: state.selected }, { selected: true });
 
-  map.on("mousemove", "barrios-fill", (e) => {
+  const tip = $("#tooltip");
+  const HIT = ["barrios-fill", "barrios-low"];
+  map.on("mousemove", HIT, (e) => {
     const f = e.features[0];
     setHover(f.id);
-    const tip = $("#tooltip");
+    const p = props(f.id), s = state.scores.get(f.id);
     tip.hidden = false;
-    tip.style.left = `${e.point.x}px`; tip.style.top = `${e.point.y}px`;
-    tip.innerHTML = `${f.properties.nombre} · <b>${fmt(state.scores.get(f.id), 0)}</b>`;
+    tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
+    tip.innerHTML = `<span class="tooltip__dot" style="background:${classColor(s)}"></span>
+      <span><b>${esc(p.nombre)}</b><small>${esc(p.distrito)}</small></span>
+      <span class="tooltip__score">${fmt(s, 0)}</span>`;
     map.getCanvas().style.cursor = "pointer";
   });
-  map.on("mouseleave", "barrios-fill", () => { setHover(null); $("#tooltip").hidden = true; map.getCanvas().style.cursor = ""; });
-  map.on("click", "barrios-fill", (e) => select(e.features[0].id));
+  map.on("mouseleave", HIT, () => { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
+  map.on("click", HIT, (e) => select(e.features[0].id));
+  map.on("click", (e) => {
+    if (!map.queryRenderedFeatures(e.point, { layers: HIT }).length) select(null);
+  });
 }
 
 function paint() {
@@ -133,46 +202,105 @@ function paint() {
   map.setPaintProperty("barrios-fill", "fill-color", ["case",
     ["<", ["coalesce", ["feature-state", "score"], -1], 0], cssVar("--line"),
     ["step", ["feature-state", "score"], c1, b1, c2, b2, c3, b3, c4, b4, c5]]);
+  renderMarkers();
 }
 
 function setHover(id) {
+  if (state.hovered === id) return;
   if (state.hovered != null) map.setFeatureState({ source: "barrios", id: state.hovered }, { hover: false });
   state.hovered = id;
   if (id != null) map.setFeatureState({ source: "barrios", id }, { hover: true });
 }
 
+// Marcadores numerados del top 5 sobre el mapa
+let markers = [];
+function renderMarkers() {
+  markers.forEach((m) => m.remove());
+  markers = state.eligible.slice(0, 5).map((id, i) => {
+    const p = props(id);
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "pin";
+    el.textContent = i + 1;
+    el.setAttribute("aria-label", `${i + 1}. ${p.nombre}`);
+    el.onclick = (e) => { e.stopPropagation(); select(id, true); };
+    return new maplibregl.Marker({ element: el }).setLngLat([p.label_lon, p.label_lat]).addTo(map);
+  });
+}
+
+function flyTo(id) {
+  const b = new maplibregl.LngLatBounds();
+  eachCoord(state.byId.get(id).geometry, (pt) => b.extend(pt));
+  const pad = mapPadding();
+  if (isMobile()) {
+    // La ficha es una hoja inferior fija: deja hueco para la parte del mapa que tapa
+    const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
+    pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
+  }
+  map.fitBounds(b, { padding: pad, maxZoom: 12.6, duration: 800 });
+}
+
 // ------------------------------------------------------------------ panel
+function renderProfiles() {
+  const box = $("#profiles");
+  box.innerHTML = Object.keys(PROFILES).map((k) =>
+    `<button type="button" class="chip" data-p="${k}">${esc(state.t.profiles[k])}</button>`).join("");
+  box.onclick = (e) => {
+    const b = e.target.closest("button[data-p]");
+    if (!b) return;
+    state.weights = { ...PROFILES[b.dataset.p] };
+    renderWeights(); update();
+  };
+  markProfile();
+}
+function markProfile() {
+  const cur = CRITERIA.map((c) => state.weights[c]).join("");
+  document.querySelectorAll("#profiles .chip").forEach((b) => {
+    const on = CRITERIA.map((c) => PROFILES[b.dataset.p][c]).join("") === cur;
+    b.setAttribute("aria-pressed", on);
+  });
+}
+
 function renderWeights() {
   const box = $("#weights");
-  box.innerHTML = "";
-  for (const c of CRITERIA) {
+  box.innerHTML = CRITERIA.map((c) => {
     const crit = state.t.criteria[c];
-    const row = document.createElement("div");
-    row.className = "weight";
-    row.innerHTML = `<div class="weight__label"><span class="weight__name">${crit.name}</span>
-      <span class="weight__hint">${crit.hint}</span></div>
-      <div class="seg" role="group" aria-label="${crit.name}">
-        ${state.t.levels.map((l, i) => `<button type="button" data-c="${c}" data-v="${i}" aria-pressed="${state.weights[c] === i}">${l}</button>`).join("")}
-      </div>`;
-    box.append(row);
-  }
-  box.onclick = (e) => {
-    const b = e.target.closest("button[data-c]");
-    if (!b) return;
+    return `<div class="weight">
+      <div class="weight__label" title="${esc(crit.hint)}"><span class="weight__name">${esc(crit.name)}</span></div>
+      <div class="seg" role="radiogroup" aria-label="${esc(crit.name)}">
+        ${state.t.levels.map((l, i) => `<button type="button" role="radio" data-c="${c}" data-v="${i}"
+          aria-checked="${state.weights[c] === i}" tabindex="${state.weights[c] === i ? 0 : -1}"
+          title="${esc(state.t.levelsLong[i])}">${esc(l)}</button>`).join("")}
+      </div></div>`;
+  }).join("");
+  const set = (b) => {
     state.weights[b.dataset.c] = Number(b.dataset.v);
-    box.querySelectorAll(`button[data-c="${b.dataset.c}"]`).forEach((x) => x.setAttribute("aria-pressed", x === b));
+    box.querySelectorAll(`button[data-c="${b.dataset.c}"]`).forEach((x) => {
+      x.setAttribute("aria-checked", x === b); x.tabIndex = x === b ? 0 : -1;
+    });
     update();
+  };
+  box.onclick = (e) => { const b = e.target.closest("button[data-c]"); if (b) set(b); };
+  box.onkeydown = (e) => {
+    const b = e.target.closest("button[data-c]");
+    if (!b || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const v = Math.min(3, Math.max(0, Number(b.dataset.v) + (e.key === "ArrowRight" ? 1 : -1)));
+    const nb = box.querySelector(`button[data-c="${b.dataset.c}"][data-v="${v}"]`);
+    nb.focus(); set(nb);
   };
 }
 
 function renderTop5() {
   const ol = $("#top5");
-  const eligible = state.ranking.filter((id) => !state.byId.get(id).properties.baja_densidad);
-  ol.innerHTML = eligible.slice(0, 5).map((id, i) => {
-    const p = state.byId.get(id).properties;
-    return `<li><button type="button" data-id="${id}"><span class="rank">${i + 1}</span>
-      <span>${p.nombre}<span class="dist">${p.distrito || ""}</span></span>
-      <span class="val">${fmt(state.scores.get(id), 0)}</span></button></li>`;
+  ol.innerHTML = state.eligible.slice(0, 5).map((id, i) => {
+    const p = props(id), s = state.scores.get(id);
+    return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
+      <span class="rank">${i + 1}</span>
+      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(p.distrito)}</span></span>
+      <span class="top5__score"><span class="val">${fmt(s, 0)}</span>
+        <span class="meter"><span style="width:${s}%;background:${classColor(s)}"></span></span></span>
+    </button></li>`;
   }).join("");
   ol.onclick = (e) => { const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id, true); };
 }
@@ -181,118 +309,232 @@ function renderLegend() {
   $(".legend__ramp").innerHTML = ramp().map((c) => `<span style="background:${c}"></span>`).join("");
 }
 
-// ------------------------------------------------------------------ ficha
-function select(id, fly = false) {
-  if (state.selected != null) map.setFeatureState({ source: "barrios", id: state.selected }, { selected: false });
-  state.selected = id;
-  if (id == null) { $("#card").hidden = true; return; }
-  map.setFeatureState({ source: "barrios", id }, { selected: true });
-  if (fly) {
-    const f = state.byId.get(id);
-    const b = new maplibregl.LngLatBounds();
-    (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)
-      .forEach((poly) => poly[0].forEach((pt) => b.extend(pt)));
-    map.fitBounds(b, { padding: 120, maxZoom: 14, duration: 700 });
-  }
-  renderCard();
+// ------------------------------------------------------------------ buscador
+function norm(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+function initSearch() {
+  const input = $("#search"), list = $("#search-list");
+  let items = [], active = -1;
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const draw = () => {
+    list.innerHTML = items.length ? items.map((id, i) => {
+      const p = props(id);
+      return `<li role="option" id="opt-${id}" data-id="${id}" aria-selected="${i === active}">
+        <span>${esc(p.nombre)}<small>${esc(p.distrito)}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
+    }).join("") : `<li class="search__empty">${esc(state.t.searchEmpty)}</li>`;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", active >= 0 ? `opt-${items[active]}` : "");
+  };
+  const choose = (id) => { input.value = ""; close(); select(id, true); input.blur(); };
+  input.oninput = () => {
+    const q = norm(input.value.trim());
+    if (!q) return close();
+    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${props(id).distrito}`).includes(q)).slice(0, 7);
+    active = items.length ? 0 : -1;
+    draw();
+  };
+  input.onkeydown = (e) => {
+    if (list.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; draw();
+    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(items[active]); }
+    else if (e.key === "Escape") { input.value = ""; close(); }
+  };
+  list.onmousedown = (e) => { const li = e.target.closest("li[data-id]"); if (li) { e.preventDefault(); choose(li.dataset.id); } };
+  input.onblur = () => setTimeout(close, 100);
 }
 
-function deltaText(c, v) {
+// ------------------------------------------------------------------ ficha
+function select(id, fly = false) {
+  if (state.selected != null && map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id: state.selected }, { selected: false });
+  state.selected = id;
+  writeHash();
+  renderTop5();
+  document.body.classList.toggle("has-card", id != null);
+  if (id == null) { $("#card").hidden = true; return; }
+  if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
+  renderCard();
+  if (fly) flyTo(id);
+}
+
+function delta(c, v) {
   const mean = state.meta.medias?.[c];
   if (v == null || mean == null || mean === 0) return "";
   const pct = ((v - mean) / Math.abs(mean)) * 100;
-  if (Math.abs(pct) < 1) return `<span class="delta">≈ ${state.t.vsMean}</span>`;
+  if (Math.abs(pct) < 3) return `<span class="delta">${esc(state.t.same)}</span>`;
   const good = (pct > 0) === HIGHER_IS_BETTER[c];
-  return `<span class="delta ${good ? "good" : "bad"}">${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 0)} % ${state.t.vsMean} · ${good ? state.t.better : state.t.worse}</span>`;
+  return `<span class="delta ${good ? "good" : "bad"}"><span aria-hidden="true">${good ? "▲" : "▼"}</span>
+    ${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 0)} % ${esc(state.t.vsMean)} · ${good ? state.t.better : state.t.worse}</span>`;
+}
+
+function weightDots(w) {
+  return `<span class="dots" title="${esc(tpl(state.t.weightIs, { w: state.t.levels[w] }))}">${
+    [1, 2, 3].map((i) => `<i class="${i <= w ? "on" : ""}"></i>`).join("")}</span>`;
 }
 
 function renderCard() {
   const id = state.selected;
   if (id == null) return;
-  const p = state.byId.get(id).properties;
-  const s = state.scores.get(id);
-  const pos = state.ranking.indexOf(id) + 1;
+  const p = props(id), s = state.scores.get(id), t = state.t;
+  // El puesto se cuenta entre los barrios que pueden entrar en el top 5
+  const pos = state.eligible.indexOf(id) + 1;
   const inCompare = state.compare.includes(id);
   const metrics = CRITERIA.map((c) => {
-    const crit = state.t.criteria[c];
-    const v = p[`${c}_valor`], n = p[`${c}_norm`];
-    return `<div class="metric">
-      <div class="metric__top"><span>${crit.name}</span>
-        <span><span class="metric__val">${v == null ? state.t.noData : fmt(v)}</span> <span class="metric__unit">${v == null ? "" : crit.unit}</span></span></div>
-      <div class="bar" title="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:50%"></i></div>
-      ${deltaText(c, v)}
-    </div>`;
+    const crit = t.criteria[c], v = p[`${c}_valor`], n = p[`${c}_norm`], w = state.weights[c];
+    return `<li class="metric ${w === 0 ? "is-off" : ""}">
+      <div class="metric__top"><span class="metric__name">${esc(crit.name)} ${weightDots(w)}</span>
+        <span class="metric__val">${v == null ? esc(t.noData) : fmt(v, DECIMALS[c])} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
+      <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
+      ${delta(c, v)}
+    </li>`;
   }).join("");
+  const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
   const card = $("#card");
   card.hidden = false;
-  card.innerHTML = `<div class="card__head"><div><h2>${p.nombre}</h2><span class="muted">${p.distrito || ""}</span></div>
-      <button class="link" id="card-close" type="button">${state.t.close}</button></div>
-    <div class="card__score"><strong>${fmt(s, 0)}</strong><span class="muted">${state.t.score} · ${state.t.rank.replace("{n}", pos).replace("{total}", state.ranking.length)}</span></div>
-    ${p.baja_densidad ? `<p class="note">${state.t.lowDensity}</p>` : ""}
-    ${metrics}
-    <div class="card__actions"><button class="btn" id="card-compare" type="button">${inCompare ? state.t.compareRemove : state.t.compareAdd}</button></div>`;
+  card.innerHTML = `
+    <div class="card__grip" aria-hidden="true"></div>
+    <header class="card__head">
+      <div><span class="eyebrow">${esc(p.distrito)}</span><h2>${esc(p.nombre)}</h2></div>
+      <button class="icon-btn" id="card-close" type="button" aria-label="${esc(t.close)}">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    </header>
+    <div class="card__score">
+      <div class="scorebox" style="--c:${classColor(s)}"><strong>${fmt(s, 0)}</strong><span>${esc(t.outOf)}</span></div>
+      <div class="card__facts">
+        <span class="card__label">${esc(t.score)}</span>
+        ${pos ? `<span>${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
+        <span class="muted">${fmt(p.poblacion, 0)} ${esc(t.population.toLowerCase())} · ${fmt(p.densidad_hab_km2, 0)} ${esc(t.density)}</span>
+      </div>
+    </div>
+    ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
+    <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
+    <ul class="metrics">${metrics}</ul>
+    <p class="fine">${esc(t.whyHint)}${airFar ? ` ${esc(tpl(t.airNote, { d: fmt(p.aire_dist_estacion_m, 0) }))}` : ""}</p>
+    <div class="card__actions">
+      <button class="btn ${inCompare ? "" : "btn--primary"}" id="card-compare" type="button">${esc(inCompare ? t.compareRemove : t.compareAdd)}</button>
+      <button class="btn" id="card-share" type="button">${esc(t.share)}</button>
+    </div>`;
   $("#card-close").onclick = () => select(null);
   $("#card-compare").onclick = () => toggleCompare(id);
+  $("#card-share").onclick = share;
+}
+
+async function share() {
+  try { await navigator.clipboard.writeText(location.href); toast(state.t.copied); }
+  catch { toast(location.href); }
+}
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
 }
 
 // ------------------------------------------------------------------ comparador
 function toggleCompare(id) {
   const i = state.compare.indexOf(id);
   if (i >= 0) state.compare.splice(i, 1);
-  else { if (state.compare.length >= 3) state.compare.shift(); state.compare.push(id); }
-  renderCompare(); renderCard();
+  else { if (state.compare.length >= MAX_COMPARE) state.compare.shift(); state.compare.push(id); }
+  writeHash(); renderCompare(); renderCard();
 }
 
 function renderCompare() {
   const box = $("#compare");
   box.hidden = state.compare.length === 0;
+  document.body.classList.toggle("has-compare", !box.hidden);
   if (box.hidden) return;
-  const rows = state.compare.map((id) => state.byId.get(id).properties);
-  const best = (c) => {
-    const vals = rows.map((p) => p[`${c}_norm`]).filter((v) => v != null);
-    return vals.length ? Math.max(...vals) : null;
-  };
-  const scoreBest = Math.max(...state.compare.map((id) => state.scores.get(id) ?? -1));
+  const t = state.t, ids = state.compare, multi = ids.length > 1;
+  const bestOf = (vals) => multi ? Math.max(...vals.filter((v) => v != null)) : null;
+  const sBest = bestOf(ids.map((id) => state.scores.get(id)));
+  const cell = (v, isBest, inner) => `<td class="${isBest ? "best" : ""}">${inner}${isBest ? `<span class="sr">${esc(t.compareBest)}</span>` : ""}</td>`;
   $("#compare-body").innerHTML = `<table>
-    <thead><tr><th></th>${rows.map((p) => `<th>${p.nombre}</th>`).join("")}</tr></thead>
+    <thead><tr><th scope="col"><span class="sr">${esc(t.criteria.alquiler.name)}</span></th>${ids.map((id) => {
+      const p = props(id);
+      return `<th scope="col"><button type="button" class="compare__name" data-open="${id}">${esc(p.nombre)}</button>
+        <small>${esc(p.distrito)}</small>
+        <button type="button" class="icon-btn icon-btn--sm" data-remove="${id}" aria-label="${esc(t.compareRemove)}">
+          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></th>`;
+    }).join("")}</tr></thead>
     <tbody>
-      <tr><td>${state.t.score}</td>${state.compare.map((id) => `<td class="${state.scores.get(id) === scoreBest ? "best" : ""}">${fmt(state.scores.get(id), 0)}</td>`).join("")}</tr>
-      ${CRITERIA.map((c) => `<tr><td>${state.t.criteria[c].name} <span class="metric__unit">(${state.t.criteria[c].unit})</span></td>
-        ${rows.map((p) => `<td class="${p[`${c}_norm`] != null && p[`${c}_norm`] === best(c) && rows.length > 1 ? "best" : ""}">${fmt(p[`${c}_valor`])}</td>`).join("")}</tr>`).join("")}
+      <tr class="compare__score"><th scope="row">${esc(t.score)}</th>${ids.map((id) => {
+        const s = state.scores.get(id);
+        return cell(s, s === sBest, `<span class="pill" style="--c:${classColor(s)}">${fmt(s, 0)}</span>`);
+      }).join("")}</tr>
+      ${CRITERIA.map((c) => {
+        const best = bestOf(ids.map((id) => props(id)[`${c}_norm`]));
+        return `<tr><th scope="row">${esc(t.criteria[c].name)}<small>${esc(t.criteria[c].unit)}</small></th>${ids.map((id) => {
+          const p = props(id), n = p[`${c}_norm`];
+          return cell(n, n != null && n === best, `<span class="cmp"><span class="cmp__val">${fmt(p[`${c}_valor`], DECIMALS[c])}</span>
+            <span class="meter"><span style="width:${n ?? 0}%"></span></span></span>`);
+        }).join("")}</tr>`;
+      }).join("")}
     </tbody></table>`;
-}
-
-// ------------------------------------------------------------------ metodología
-function renderMethod() {
-  $("#method-body").innerHTML = state.t.methodBody.map((p) => `<p>${p}</p>`).join("");
-  const src = state.meta.fuentes || [];
-  $("#sources").innerHTML = src.length
-    ? src.map((s) => `<li><a href="${s.ficha}" target="_blank" rel="noopener">${s.titulo}</a> · ${s.licencia || ""}${s.descargado ? ` · ${s.descargado.slice(0, 10)}` : ""}</li>`).join("")
-    : `<li>${state.t.demoBanner}</li>`;
+  $("#compare-body").onclick = (e) => {
+    const r = e.target.closest("[data-remove]"), o = e.target.closest("[data-open]");
+    if (r) toggleCompare(r.dataset.remove);
+    else if (o) select(o.dataset.open, true);
+  };
 }
 
 // ------------------------------------------------------------------ arranque
 function update() {
-  recompute(); paint(); renderTop5(); renderCompare();
+  recompute(); paint(); renderTop5(); renderCompare(); markProfile(); writeHash();
   if (state.selected != null) renderCard();
 }
 
 function renderAll() {
-  renderWeights(); renderLegend(); renderMethod(); update();
+  fmt = numberFormatter(state.lang); fmtDate = dateFormatter(state.lang);
+  $("#lang-toggle").textContent = state.t.language;
+  $("#lang-toggle").setAttribute("aria-label", state.t.languageName);
+  $("#lang-toggle").lang = state.lang === "es" ? "en" : "es";
+  $("#search").placeholder = state.t.searchPlaceholder;
+  $("#search").setAttribute("aria-label", state.t.searchPlaceholder);
+  $("#method-link").href = `metodologia.html${state.lang === "en" ? "?lang=en" : ""}`;
+  $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
+  $("#demo-banner").textContent = state.t.demoBanner;
+  document.title = `${state.t.title} · Madrid`;
+  map?.getCanvas().setAttribute("aria-label", state.t.mapLabel);
+  renderProfiles(); renderWeights(); renderLegend(); update();
+}
+
+async function loadData() {
+  try {
+    const [data, meta] = await Promise.all([getJSON("data/barrios.geojson"), getJSON("data/meta.json")]);
+    return { data, meta };
+  } catch {
+    const [data, meta] = await Promise.all([getJSON("data/barrios-demo.geojson"), getJSON("data/meta-demo.json")]);
+    return { data, meta };
+  }
 }
 
 async function main() {
-  const [{ data, meta }] = await Promise.all([loadData(), loadLang(state.lang)]);
-  state.data = data; state.meta = meta;
+  const [{ data, meta }, t, distritos] = await Promise.all([
+    loadData(), loadLang(state.lang), getJSON("data/distritos.geojson").catch(() => null)]);
+  Object.assign(state, { data, meta, t, distritos: meta.demo ? null : distritos });
   for (const f of data.features) state.byId.set(f.properties.barrio_id, f);
+  for (const c of CRITERIA) {
+    const v = data.features.map((f) => f.properties[`${c}_norm`]).filter((x) => x != null);
+    state.meanNorm[c] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 50;
+  }
   $("#demo-banner").hidden = !meta.demo;
+  const openId = readHash();
   initMap();
+  initSearch();
   renderAll();
+  if (openId) { select(openId); map.once("idle", () => flyTo(openId)); }
 
-  $("#lang-toggle").onclick = async () => { await loadLang(state.lang === "es" ? "en" : "es"); renderAll(); };
-  $("#open-method").onclick = () => $("#method").showModal();
-  $("#compare-clear").onclick = () => { state.compare = []; renderCompare(); renderCard(); };
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.selected != null) select(null); });
+  $("#lang-toggle").onclick = async () => {
+    state.lang = state.lang === "es" ? "en" : "es";
+    state.t = await loadLang(state.lang);
+    renderAll();
+  };
+  $("#compare-clear").onclick = () => { state.compare = []; writeHash(); renderCompare(); renderCard(); };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.selected != null && document.activeElement !== $("#search")) select(null);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => location.reload());
 }
 
 main();

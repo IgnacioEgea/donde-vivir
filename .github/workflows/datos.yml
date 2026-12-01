@@ -82,7 +82,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/data/barrios.geojson web/data/meta.json
+          git add web/data/barrios.geojson web/data/distritos.geojson web/data/meta.json
           # [skip ci]: los commits del bot no necesitan relanzar los tests (y
           # GitHub los dejaría esperando aprobación en el pull request)
           if git diff --cached --quiet; then
