@@ -178,7 +178,16 @@ def _read_gtfs(zip_path: Path, name: str, **kw) -> pd.DataFrame:
 
 
 def _service_day(zip_path: Path) -> tuple[str, set[str]]:
-    """Elige el martes con más servicios activos y devuelve (fecha, service_ids)."""
+    """Elige un martes típico y devuelve (fecha, service_ids).
+
+    Un martes típico es el que tiene la combinación de servicios que más se
+    repite entre todos los martes del calendario. No vale "el martes con más
+    servicios": cuando un operador publica el horario nuevo antes de que caduque
+    el viejo, el día en que se solapan tiene los dos activos y las salidas salen
+    duplicadas (la EMT, el 1/12/2026, multiplicó por 10 el indicador).
+    Si dos combinaciones empatan, gana la que tiene más servicios y luego la más
+    reciente.
+    """
     services: dict[str, set[str]] = {}
     try:
         cal = _read_gtfs(zip_path, "calendar.txt")
@@ -198,10 +207,15 @@ def _service_day(zip_path: Path) -> tuple[str, set[str]]:
             (s.add if r["exception_type"] == "1" else s.discard)(r["service_id"])
     except FileNotFoundError:
         pass
+    services = {d: s for d, s in services.items() if s}
     if not services:
         raise ValueError(f"{zip_path.name}: sin calendario utilizable")
-    day = max(services, key=lambda k: len(services[k]))
-    return day, services[day]
+    by_set: dict[frozenset, list[str]] = {}
+    for d in sorted(services):
+        by_set.setdefault(frozenset(services[d]), []).append(d)
+    best = max(by_set, key=lambda k: (len(by_set[k]), len(k), by_set[k][-1]))
+    day = by_set[best][-1]
+    return day, set(best)
 
 
 def _secs(t: pd.Series) -> pd.Series:

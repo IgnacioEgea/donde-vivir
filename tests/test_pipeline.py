@@ -174,6 +174,19 @@ def test_gtfs_frequencies(tmp_path):
     assert out["s1"] == pytest.approx(12) and out["s2"] == pytest.approx(12)
 
 
+def test_service_day_ignores_overlap(tmp_path):
+    """Horario viejo y nuevo solapados un martes: no se cuentan los dos a la vez."""
+    z = tmp_path / "emt.zip"
+    cal = ("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+           "VIEJO,1,1,1,1,1,0,0,20261101,20261201\n"
+           "NUEVO,1,1,1,1,1,0,0,20261201,20261231\n")
+    with zipfile.ZipFile(z, "w") as zz:
+        zz.writestr("calendar.txt", cal)
+    day, active = ind._service_day(z)
+    assert len(active) == 1
+    assert day != "20261201"
+
+
 def test_poblacion_from_panel(raw):
     """El Panel usa '11.0' como código de barrio y el shapefile '011'."""
     (raw / "raw" / "poblacion").mkdir()
