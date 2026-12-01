@@ -1,10 +1,10 @@
 {
-  "generado": "2026-11-28",
+  "generado": "2026-12-01",
   "demo": false,
   "medias": {
     "alquiler": 14.16,
     "aire": 22.13,
-    "transporte": 2267.95,
+    "transporte": 22887.87,
     "ruido": 27.54,
     "verde": 35.91,
     "servicios": 36.58
@@ -15,77 +15,77 @@
       "titulo": "Barrios municipales de Madrid",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-barrios-municipales-de-madrid1",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "poblacion",
       "titulo": "Panel de indicadores de distritos y barrios",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-panel-de-indicadores-de-distritos-y-barrios-de-madrid-estudio-sociodemografico1",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "aire_estaciones",
       "titulo": "Calidad del aire. Estaciones de control",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-calidad-del-aire-estaciones-de-control1",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "aire_horario",
       "titulo": "Calidad del aire. Datos horarios (desde 2025)",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-calidad-del-aire-datos-horarios-desde-2001",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "ruido",
       "titulo": "Mapa Estratégico de Ruido 2021 (ráster)",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://servpub.madrid.es/IDEAM_WBGEOPORTAL/dataset.iam?id=470b89af-5d64-41d3-8bdb-2fe6badd0364",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "gtfs_emt",
       "titulo": "EMT. GTFS",
       "licencia": "Condiciones de uso de EMT MobilityLabs",
       "ficha": "https://datos.gob.es/en/catalogo/l01280796-emt-gtfs-general-transit-feed-specification1",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "gtfs_metro",
       "titulo": "CRTM. GTFS Red de Metro",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/5c7f2951962540d69ffe8f640d94c246",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "gtfs_cercanias",
       "titulo": "CRTM. GTFS Red de Cercanías",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/1a25440bf66f499bae2657ec7fb40144",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "gtfs_interurbanos",
       "titulo": "CRTM. GTFS Red de Autobuses Interurbanos",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/885399f83408473c8d815e40c5e702b7",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "alquiler_serpavi",
       "titulo": "Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI), 2011-2024",
       "licencia": "Ministerio de Vivienda y Agenda Urbana (condiciones de reutilización por confirmar)",
       "ficha": "https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "secciones_censales",
       "titulo": "Secciones censales 2021 (capa del visor del SERPAVI, INE)",
       "licencia": "CC BY 4.0 · INE",
       "ficha": "https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi",
-      "descargado": "2026-11-28T16:14:38+00:00"
+      "descargado": "2026-12-01T14:15:31+00:00"
     },
     {
       "id": "osm",
