@@ -153,13 +153,17 @@ function mapPadding() {
     const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
     if (c.height) pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
   }
+  // Nunca más relleno que mapa: MapLibre deja la cámara en un estado inválido (mapa en negro)
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  if (pad.left + pad.right > w - 80) pad.left = pad.right = 16;
+  if (pad.top + pad.bottom > h - 80) { pad.top = 16; pad.bottom = Math.max(16, h - 120); }
   return pad;
 }
 
 // Si la ficha tapa el barrio elegido, desplaza el mapa lo justo para que se vea
 function ensureVisible(id) {
   const p = props(id), card = $("#card");
-  if (!map || card.hidden) return;
+  if (!map || card.hidden || !map.loaded()) return; // al abrir con enlace, flyTo lo hace al cargar
   const pt = map.project([p.label_lon, p.label_lat]);
   const m = map.getContainer().getBoundingClientRect(), c = card.getBoundingClientRect();
   const x = m.left + pt.x, y = m.top + pt.y;
