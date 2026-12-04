@@ -108,9 +108,31 @@ function eachCoord(g, fn) {
   const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
   polys.forEach((poly) => poly[0].forEach(fn));
 }
+// La ficha va a la derecha si el mapa es ancho; si no, como hoja inferior dentro del mapa (ver style.css)
+const CARD_SIDE_MIN_W = 760;
+const cardAtSide = () => !isMobile() && map.getContainer().clientWidth >= CARD_SIDE_MIN_W;
 function mapPadding() {
-  if (isMobile()) return { top: 16, bottom: 16, left: 16, right: 16 };
-  return { top: 40, bottom: 40, left: 40, right: state.selected ? 400 : 40 };
+  const pad = { top: 40, bottom: 40, left: 40, right: 40 };
+  if (isMobile()) Object.assign(pad, { top: 16, bottom: 16, left: 16, right: 16 });
+  if (state.selected == null) return pad;
+  if (cardAtSide()) pad.right = 400;
+  else {
+    // Deja libre la parte del mapa que tapa la ficha (hoja inferior)
+    const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
+    if (c.height) pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
+  }
+  return pad;
+}
+
+// Si la ficha tapa el barrio elegido, desplaza el mapa lo justo para que se vea
+function ensureVisible(id) {
+  const p = props(id), card = $("#card");
+  if (!map || card.hidden) return;
+  const pt = map.project([p.label_lon, p.label_lat]);
+  const m = map.getContainer().getBoundingClientRect(), c = card.getBoundingClientRect();
+  const x = m.left + pt.x, y = m.top + pt.y;
+  const covered = x > c.left - 24 && x < c.right + 24 && y > c.top - 24 && y < c.bottom + 24;
+  if (covered) map.easeTo({ center: [p.label_lon, p.label_lat], padding: mapPadding(), duration: 600 });
 }
 
 function initMap() {
@@ -131,6 +153,10 @@ function initMap() {
   const fallback = setTimeout(useBlank, 5000);
   map.on("error", (e) => { if (!map.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message))) useBlank(); });
   map.on("style.load", () => { ready = true; clearTimeout(fallback); addLayers(); });
+  // La atribución compacta se abre sola al cargar y tapa la leyenda: empieza plegada (botón «i»)
+  map.once("load", () => {
+    document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  });
 }
 
 function hatchImage() {
@@ -229,13 +255,7 @@ function renderMarkers() {
 function flyTo(id) {
   const b = new maplibregl.LngLatBounds();
   eachCoord(state.byId.get(id).geometry, (pt) => b.extend(pt));
-  const pad = mapPadding();
-  if (isMobile()) {
-    // La ficha es una hoja inferior fija: deja hueco para la parte del mapa que tapa
-    const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
-    pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
-  }
-  map.fitBounds(b, { padding: pad, maxZoom: 12.6, duration: 800 });
+  map.fitBounds(b, { padding: mapPadding(), maxZoom: 12.6, duration: 800 });
 }
 
 // ------------------------------------------------------------------ panel
@@ -353,7 +373,7 @@ function select(id, fly = false) {
   if (id == null) { $("#card").hidden = true; return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
   renderCard();
-  if (fly) flyTo(id);
+  if (fly) flyTo(id); else ensureVisible(id);
 }
 
 function delta(c, v) {
@@ -401,7 +421,7 @@ function renderCard() {
       <div class="scorebox" style="--c:${classColor(s)}"><strong>${fmt(s, 0)}</strong><span>${esc(t.outOf)}</span></div>
       <div class="card__facts">
         <span class="card__label">${esc(t.score)}</span>
-        ${pos ? `<span>${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
+        ${pos ? `<span title="${esc(t.rankHint)}">${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
         <span class="muted">${fmt(p.poblacion, 0)} ${esc(t.population.toLowerCase())} · ${fmt(p.densidad_hab_km2, 0)} ${esc(t.density)}</span>
       </div>
     </div>
