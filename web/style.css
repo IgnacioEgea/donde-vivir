@@ -160,6 +160,22 @@ h1 { font-size: 1.32rem; letter-spacing: -0.02em; font-weight: 700; line-height:
 .panel__foot a:hover { color: var(--accent); }
 .panel__foot .fine { flex-basis: 100%; margin: 2px 0 0; }
 
+/* ------------------------------------------------------------ dispersión */
+.scatter__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.scatter__head .eyebrow { margin: 0; }
+.select {
+  font: inherit; font-size: 0.8rem; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 8px; max-width: 55%;
+}
+.scatter { width: 100%; min-height: 230px; }
+.scatter svg { display: block; overflow: visible; }
+.sc-grid { stroke: var(--line); stroke-width: 1; }
+.sc-tick, .sc-axis { fill: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.sc-dot { stroke: var(--surface); stroke-width: 1.5; cursor: pointer; transition: r 0.12s; }
+.sc-dot.is-top { stroke: var(--ink); stroke-width: 1.5; }
+.sc-dot.is-hover, .sc-dot.is-sel { r: 7; stroke: var(--ink); stroke-width: 2.5; }
+.sc-label { fill: var(--ink); font-size: 10.5px; font-weight: 700; pointer-events: none; }
+
 /* ------------------------------------------------------------ mapa */
 .legend {
   position: absolute; left: 16px; bottom: 28px; z-index: 1; width: 220px;

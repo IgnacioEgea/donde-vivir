@@ -31,6 +31,7 @@ const state = {
   byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
   view: "score", // "score" = encaje; o un criterio para colorear el mapa con su valor real
+  scatterX: "alquiler", // eje X del gráfico de dispersión
 };
 let fmt = numberFormatter(state.lang);
 let fmtDate = dateFormatter(state.lang);
@@ -277,6 +278,7 @@ function setHover(id) {
   if (state.hovered != null) map.setFeatureState({ source: "barrios", id: state.hovered }, { hover: false });
   state.hovered = id;
   if (id != null) map.setFeatureState({ source: "barrios", id }, { hover: true });
+  markScatter();
 }
 
 // Marcadores numerados del top 5 sobre el mapa
@@ -411,6 +413,77 @@ function renderViews() {
   if (on) box.scrollLeft = on.offsetLeft - 8; // en móvil el selector se desplaza: que se vea el activo
 }
 
+// ------------------------------------------------------------------ dispersión (enlazada al mapa)
+// Encaje (Y) frente al valor real de un criterio (X). Pasar el ratón resalta el barrio en el mapa
+// y viceversa; clic abre la ficha. Las zonas casi sin viviendas no se dibujan.
+function niceTicks(lo, hi, n = 4) {
+  const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= step0);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(6));
+  return ticks;
+}
+function renderScatter() {
+  const box = $("#scatter"), t = state.t, xc = state.scatterX;
+  if (!box) return;
+  const sel = $("#scatter-x");
+  sel.setAttribute("aria-label", t.scatterX);
+  sel.innerHTML = CRITERIA.map((c) => `<option value="${c}" ${c === xc ? "selected" : ""}>${esc(t.criteria[c].name)}</option>`).join("");
+  sel.onchange = () => { state.scatterX = sel.value; renderScatter(); };
+  $("#scatter-title").textContent = t.scatterTitle;
+
+  const ids = state.eligible.filter((id) => props(id)[`${xc}_valor`] != null);
+  const W = box.clientWidth || 360, H = 230, m = { l: 34, r: 14, t: 16, b: 34 };
+  const xs = ids.map((id) => props(id)[`${xc}_valor`]);
+  // Recorte a p2-p98 para que un atípico no aplaste la nube (los de fuera se pegan al borde)
+  const sorted = [...xs].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(0.02 * (sorted.length - 1))], hi = sorted[Math.ceil(0.98 * (sorted.length - 1))];
+  const ticks = niceTicks(lo, hi);
+  const x0 = Math.min(lo, ticks[0]), x1 = Math.max(hi, ticks.at(-1));
+  const X = (v) => m.l + (Math.min(Math.max(v, x0), x1) - x0) / (x1 - x0 || 1) * (W - m.l - m.r);
+  // Eje Y ajustado al rango real de notas (con tus pesos casi nunca van de 0 a 100)
+  const sv = ids.map((id) => state.scores.get(id));
+  const yt = niceTicks(Math.max(0, Math.min(...sv) - 3), Math.min(100, Math.max(...sv) + 3), 4);
+  const y0 = Math.min(yt[0], Math.min(...sv)), y1 = Math.max(yt.at(-1), Math.max(...sv));
+  const Y = (v) => H - m.b - (v - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+  const top5 = new Set(state.eligible.slice(0, 5));
+  const grid = yt.map((v) => `<line class="sc-grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>
+    <text class="sc-tick" x="${m.l - 6}" y="${Y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+  const xt = ticks.filter((v) => v >= x0 && v <= x1).map((v) => `<text class="sc-tick" x="${X(v)}" y="${H - m.b + 15}" text-anchor="middle">${fmt(v, 1)}</text>`).join("");
+  // Los puntos del top 5 se dibujan al final para que queden encima
+  const order = [...ids].sort((a, b) => top5.has(a) - top5.has(b));
+  const dots = order.map((id) => {
+    const p = props(id), s = state.scores.get(id);
+    return `<circle class="sc-dot ${top5.has(id) ? "is-top" : ""}" data-id="${id}" cx="${X(p[`${xc}_valor`]).toFixed(1)}" cy="${Y(s).toFixed(1)}"
+      r="${top5.has(id) ? 5.5 : 4}" fill="${classColor(s)}"><title>${esc(p.nombre)} · ${fmt(p[`${xc}_valor`], DECIMALS[xc])} ${esc(t.criteria[xc].unit)} · ${esc(t.score)} ${fmt(s, 0)}</title></circle>`;
+  }).join("");
+  const labels = state.eligible.slice(0, 5).map((id, i) => {
+    const p = props(id);
+    return `<text class="sc-label" x="${X(p[`${xc}_valor`]) + 8}" y="${Y(state.scores.get(id)) + 4}">${i + 1}</text>`;
+  }).join("");
+  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(`${t.scatterTitle} ${t.criteria[xc].name}`)}">
+    ${grid}${xt}
+    <text class="sc-axis" x="${W - m.r}" y="${H - 4}" text-anchor="end">${esc(t.criteria[xc].unit)} · ${esc(HIGHER_IS_BETTER[xc] ? t.scatterHigher : t.scatterLower)}</text>
+    <g class="sc-dots">${dots}</g>${labels}</svg>`;
+  const svg = box.firstElementChild;
+  svg.onmouseover = (e) => { const c = e.target.closest(".sc-dot"); if (c) setHover(c.dataset.id); };
+  svg.onmouseleave = () => setHover(null);
+  svg.onclick = (e) => { const c = e.target.closest(".sc-dot"); if (c) select(c.dataset.id, true); };
+  markScatter();
+}
+function markScatter() {
+  document.querySelectorAll("#scatter .sc-dot").forEach((c) => {
+    c.classList.toggle("is-hover", c.dataset.id === state.hovered);
+    c.classList.toggle("is-sel", c.dataset.id === state.selected);
+  });
+  const svg = $("#scatter svg g.sc-dots");
+  // El resaltado se mueve al frente para que no lo tapen otros puntos
+  [state.selected, state.hovered].forEach((id) => {
+    const c = id && svg?.querySelector(`[data-id="${id}"]`);
+    if (c) svg.appendChild(c);
+  });
+}
+
 // ------------------------------------------------------------------ buscador
 function norm(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
 function initSearch() {
@@ -453,6 +526,7 @@ function select(id, fly = false) {
   state.selected = id;
   writeHash();
   renderTop5();
+  markScatter();
   document.body.classList.toggle("has-card", id != null);
   if (id == null) { $("#card").hidden = true; return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
@@ -606,7 +680,7 @@ function renderCompare() {
 
 // ------------------------------------------------------------------ arranque
 function update() {
-  recompute(); paint(); renderTop5(); renderCompare(); markProfile(); writeHash();
+  recompute(); paint(); renderTop5(); renderScatter(); renderCompare(); markProfile(); writeHash();
   if (state.selected != null) renderCard();
 }
 
