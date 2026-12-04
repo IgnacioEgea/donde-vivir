@@ -37,6 +37,18 @@
   "viewScore": "Encaje",
   "legendBetter": "Mejor",
   "legendWorse": "Peor",
+  "viewTipos": "Tipos de barrio",
+  "tiposTitle": "Tipos de barrio (k-means)",
+  "tiposCount": "{n} barrios",
+  "tiposNote": "Barrios agrupados por cómo puntúan en los seis criterios, sin tener en cuenta tus pesos.",
+  "tipoTitle": "Tipo de barrio",
+  "similar": "Más parecidos:",
+  "tipoWords": {
+    "and": " y ",
+    "average": "en la media",
+    "strong": { "alquiler": "asequible", "aire": "aire limpio", "transporte": "bien conectado", "ruido": "tranquilo", "verde": "verde", "servicios": "con servicios" },
+    "weak": { "alquiler": "caro", "aire": "más contaminación", "transporte": "peor conectado", "ruido": "ruidoso", "verde": "poco verde", "servicios": "menos servicios" }
+  },
   "vsMean": "vs. media de Madrid",
   "better": "mejor",
   "worse": "peor",

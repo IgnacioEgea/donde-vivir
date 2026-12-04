@@ -37,6 +37,18 @@
   "viewScore": "Match",
   "legendBetter": "Better",
   "legendWorse": "Worse",
+  "viewTipos": "Neighbourhood types",
+  "tiposTitle": "Neighbourhood types (k-means)",
+  "tiposCount": "{n} neighbourhoods",
+  "tiposNote": "Neighbourhoods grouped by how they score on the six criteria, regardless of your weights.",
+  "tipoTitle": "Neighbourhood type",
+  "similar": "Most similar:",
+  "tipoWords": {
+    "and": " and ",
+    "average": "average",
+    "strong": { "alquiler": "affordable", "aire": "clean air", "transporte": "well connected", "ruido": "quiet", "verde": "green", "servicios": "well served" },
+    "weak": { "alquiler": "pricey", "aire": "more pollution", "transporte": "less connected", "ruido": "noisy", "verde": "little green", "servicios": "fewer services" }
+  },
   "vsMean": "vs. Madrid average",
   "better": "better",
   "worse": "worse",

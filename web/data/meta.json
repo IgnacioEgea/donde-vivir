@@ -93,5 +93,67 @@
       "licencia": "ODbL · © colaboradores de OpenStreetMap",
       "ficha": "https://www.openstreetmap.org/copyright"
     }
+  ],
+  "tipos": [
+    {
+      "id": 0,
+      "n": 17,
+      "centro": {
+        "alquiler": 9.2,
+        "aire": 71.3,
+        "transporte": 84.1,
+        "ruido": 8.1,
+        "verde": 7.4,
+        "servicios": 64.6
+      }
+    },
+    {
+      "id": 1,
+      "n": 28,
+      "centro": {
+        "alquiler": 27.1,
+        "aire": 60.4,
+        "transporte": 53.5,
+        "ruido": 55.1,
+        "verde": 10.5,
+        "servicios": 67.4
+      }
+    },
+    {
+      "id": 2,
+      "n": 44,
+      "centro": {
+        "alquiler": 68.2,
+        "aire": 66.0,
+        "transporte": 23.8,
+        "ruido": 76.0,
+        "verde": 16.5,
+        "servicios": 28.3
+      }
+    },
+    {
+      "id": 3,
+      "n": 26,
+      "centro": {
+        "alquiler": 88.3,
+        "aire": 18.9,
+        "transporte": 18.4,
+        "ruido": 61.4,
+        "verde": 24.1,
+        "servicios": 27.0
+      }
+    },
+    {
+      "id": 4,
+      "n": 14,
+      "centro": {
+        "alquiler": 61.8,
+        "aire": 71.6,
+        "transporte": 15.0,
+        "ruido": 69.6,
+        "verde": 84.5,
+        "servicios": 41.8
+      }
+    }
   ]
 }

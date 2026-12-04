@@ -23,6 +23,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
 import indicators as ind  # noqa: E402
+from clusters import tipos_y_parecidos  # noqa: E402
 from normalize import CRITERIOS, normalize  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -164,6 +165,10 @@ def main() -> int:
     for crit, higher in CRITERIOS.items():
         df[f"{crit}_norm"] = normalize(df[f"{crit}_valor"], higher).round(1)
 
+    # Tipos de barrio (k-means) y los 3 barrios más parecidos a cada uno
+    tipo, parecidos, meta_tipos = tipos_y_parecidos(df)
+    df["tipo"], df["parecidos"] = tipo, parecidos
+
     PROCESSED.mkdir(parents=True, exist_ok=True)
     df.to_csv(PROCESSED / "indicadores_barrios.csv")
 
@@ -191,6 +196,7 @@ def main() -> int:
                      "descargado": manifest.get("ejecutado") if manifest.get("fuentes", {}).get(s["id"], {}).get("estado") == "ok" else None}
                     for s in cfg["madrid"]] + [{"id": "osm", "titulo": "OpenStreetMap (zonas verdes y servicios)",
                                                 "licencia": cfg["osm"]["licencia"], "ficha": "https://www.openstreetmap.org/copyright"}],
+        "tipos": meta_tipos,
     }
     (WEB / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
 

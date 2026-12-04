@@ -16,7 +16,7 @@ from shapely.geometry import Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import build  # noqa: E402
 import indicators as ind  # noqa: E402
-from normalize import normalize, score  # noqa: E402
+from normalize import CRITERIOS, normalize, score  # noqa: E402
 
 X0, Y0 = 440000, 4474000  # centro de Madrid en EPSG:25830
 
@@ -221,3 +221,22 @@ def test_poblacion_from_panel(raw):
         raw / "raw" / "poblacion" / "acumulado.csv", sep=";", index=False)
     pop = build.load_poblacion(build.load_barrios())
     assert pop.tolist() == [23000, 46500, 24000, 38000]
+
+
+def test_tipos_y_parecidos():
+    from clusters import tipos_y_parecidos
+    rng = np.random.default_rng(1)
+    # Dos grupos claros: centro (transporte alto, alquiler caro) y periferia (al revés)
+    a = pd.DataFrame({f"{c}_norm": rng.normal(80 if c == "transporte" else 20, 3, 10) for c in CRITERIOS})
+    b = pd.DataFrame({f"{c}_norm": rng.normal(20 if c == "transporte" else 80, 3, 10) for c in CRITERIOS})
+    df = pd.concat([a, b], ignore_index=True)
+    df.index = [f"{i:03d}" for i in range(20)]
+    df["baja_densidad"] = False
+    df.loc["019", "baja_densidad"] = True
+    tipo, parecidos, meta = tipos_y_parecidos(df, k=2, n_parecidos=3)
+    assert set(tipo.iloc[:10]) == {0} and set(tipo.iloc[10:]) == {1}  # tipo 0 = más transporte
+    assert [m["n"] for m in meta] == [10, 9]  # la zona de baja densidad no cuenta para el ajuste
+    for bid, ps in parecidos.items():
+        ids = ps.split(",")
+        assert len(ids) == 3 and bid not in ids and "019" not in ids
+        assert all(tipo[i] == tipo[bid] for i in ids)

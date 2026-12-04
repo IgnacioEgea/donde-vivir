@@ -18,6 +18,10 @@ const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const AIR_FAR_M = 2000; // a partir de aquí la ficha avisa de que el aire es poco fiable
 const MAX_COMPARE = 3;
+// Tipos de barrio (k-means): paleta categórica validada (orden fijo, no se recicla)
+const TIPO_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+const TIPO_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
+const tipoColor = (j) => (isDark() ? TIPO_DARK : TIPO_LIGHT)[j % 6];
 const DECIMALS = { alquiler: 1, aire: 1, transporte: 0, ruido: 0, verde: 0, servicios: 0 };
 
 const state = {
@@ -60,7 +64,18 @@ function recompute() {
 }
 
 // Valor que colorea el mapa: el encaje o el valor real del criterio elegido
-const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id) : props(id)[`${view}_valor`];
+const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id)
+  : view === "tipo" ? props(id).tipo : props(id)[`${view}_valor`];
+const hasTipos = () => Array.isArray(state.meta?.tipos) && state.meta.tipos.length > 0;
+
+// Nombre de un tipo a partir de su centroide: sus dos puntos fuertes (≥ 60) y flojos (≤ 30)
+function tipoName(j) {
+  const c = state.meta.tipos[j].centro, w = state.t.tipoWords;
+  const fuertes = CRITERIA.filter((k) => c[k] >= 60).sort((a, b) => c[b] - c[a]).slice(0, 2).map((k) => w.strong[k]);
+  const flojos = CRITERIA.filter((k) => c[k] <= 30).sort((a, b) => c[a] - c[b]).slice(0, 2).map((k) => w.weak[k]);
+  const txt = [fuertes.join(w.and), flojos.join(w.and)].filter(Boolean).join(" · ") || w.average;
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
 // En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte
 const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp().reverse() : ramp();
 
@@ -79,6 +94,7 @@ function classColor(s) {
 }
 function viewColor(id) {
   const v = viewValue(id);
+  if (state.view === "tipo") return v == null ? cssVar("--line") : tipoColor(v);
   if (v == null) return cssVar("--line");
   return viewRamp()[breaks().filter((x) => v >= x).length];
 }
@@ -92,7 +108,7 @@ function readHash() {
   const c = (h.get("c") || "").split(",").filter((id) => state.byId.has(id)).slice(0, MAX_COMPARE);
   state.compare = c;
   const v = h.get("v");
-  state.view = CRITERIA.includes(v) ? v : "score";
+  state.view = CRITERIA.includes(v) || v === "tipo" ? v : "score";
   const b = h.get("b");
   return b && state.byId.has(b) ? b : null;
 }
@@ -218,14 +234,14 @@ function addLayers() {
   map.on("mousemove", HIT, (e) => {
     const f = e.features[0];
     setHover(f.id);
-    const p = props(f.id), v = viewValue(f.id), crit = state.t.criteria[state.view];
+    const p = props(f.id), v = viewValue(f.id), crit = state.t.criteria[state.view], isTipo = state.view === "tipo";
     tip.hidden = false;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
     tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
       <span><b>${esc(p.nombre)}</b><small>${esc(p.distrito)}</small></span>
-      <span class="tooltip__score">${crit
+      ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
         ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
-        : fmt(v, 0)}</span>`;
+        : fmt(v, 0)}</span>`}`;
     map.getCanvas().style.cursor = "pointer";
   });
   map.on("mouseleave", HIT, () => { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
@@ -241,6 +257,12 @@ function paint() {
   for (const id of state.byId.keys()) {
     const v = viewValue(id);
     map.setFeatureState({ source: "barrios", id }, { v: v ?? 0, nodata: v == null });
+  }
+  if (state.view === "tipo") {
+    map.setPaintProperty("barrios-fill", "fill-color", ["match", ["coalesce", ["get", "tipo"], -1],
+      ...state.meta.tipos.flatMap((t) => [t.id, tipoColor(t.id)]), cssVar("--line")]);
+    renderMarkers();
+    return;
   }
   const [b1, b2, b3, b4] = breaks();
   const [c1, c2, c3, c4, c5] = viewRamp();
@@ -348,6 +370,16 @@ function renderTop5() {
 
 function renderLegend() {
   const t = state.t, view = state.view, crit = t.criteria[view];
+  $(".legend").classList.toggle("legend--tipos", view === "tipo");
+  if (view === "tipo") {
+    $(".legend__title").textContent = t.tiposTitle;
+    $(".legend__ramp").innerHTML = "";
+    $(".legend__ends").innerHTML = `<ul class="legend__tipos">${state.meta.tipos.map((tp) =>
+      `<li><span class="sw" style="background:${tipoColor(tp.id)}"></span><span>${esc(tipoName(tp.id))}
+        <small>${esc(tpl(t.tiposCount, { n: tp.n }))}</small></span></li>`).join("")}</ul>
+      <p class="legend__note">${esc(t.tiposNote)}</p>`;
+    return;
+  }
   $(".legend__title").textContent = crit ? `${crit.name} · ${crit.unit}` : t.legend;
   $(".legend__ramp").innerHTML = viewRamp().map((c) => `<span style="background:${c}"></span>`).join("");
   const ends = $(".legend__ends");
@@ -364,8 +396,10 @@ function renderLegend() {
 function renderViews() {
   const box = $("#views"), t = state.t;
   box.setAttribute("aria-label", t.viewLabel);
-  box.innerHTML = ["score", ...CRITERIA].map((v) => `<button type="button" role="radio" data-v="${v}"
-    aria-checked="${state.view === v}">${esc(v === "score" ? t.viewScore : t.criteria[v].name)}</button>`).join("");
+  const views = ["score", ...CRITERIA, ...(hasTipos() ? ["tipo"] : [])];
+  const label = (v) => v === "score" ? t.viewScore : v === "tipo" ? t.viewTipos : t.criteria[v].name;
+  box.innerHTML = views.map((v) => `<button type="button" role="radio" data-v="${v}"
+    class="${v === "tipo" ? "views__tipo" : ""}" aria-checked="${state.view === v}">${esc(label(v))}</button>`).join("");
   box.onclick = (e) => {
     const b = e.target.closest("button[data-v]");
     if (!b || b.dataset.v === state.view) return;
@@ -479,6 +513,12 @@ function renderCard() {
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
     <ul class="metrics">${metrics}</ul>
     <p class="fine">${esc(t.whyHint)}${airFar ? ` ${esc(tpl(t.airNote, { d: fmt(p.aire_dist_estacion_m, 0) }))}` : ""}</p>
+    ${p.tipo != null && hasTipos() ? `<section class="card__tipo">
+      <h3 class="eyebrow">${esc(t.tipoTitle)}</h3>
+      <button type="button" class="tipo-chip" id="card-tipo"><span class="sw" style="background:${tipoColor(p.tipo)}"></span>${esc(tipoName(p.tipo))}</button>
+      ${p.parecidos ? `<p class="similar"><span class="muted">${esc(t.similar)}</span> ${p.parecidos.split(",").filter((x) => state.byId.has(x))
+        .map((x) => `<button type="button" class="link" data-open="${x}">${esc(props(x).nombre)}</button>`).join(", ")}</p>` : ""}
+    </section>` : ""}
     <div class="card__actions">
       <button class="btn ${inCompare ? "" : "btn--primary"}" id="card-compare" type="button">${esc(inCompare ? t.compareRemove : t.compareAdd)}</button>
       <button class="btn" id="card-share" type="button">${esc(t.share)}</button>
@@ -486,6 +526,9 @@ function renderCard() {
   $("#card-close").onclick = () => select(null);
   $("#card-compare").onclick = () => toggleCompare(id);
   $("#card-share").onclick = share;
+  card.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => select(b.dataset.open, true); });
+  const tb = $("#card-tipo");
+  if (tb) tb.onclick = () => { state.view = "tipo"; renderViews(); paint(); writeHash(); };
 }
 
 async function share() {
