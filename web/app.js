@@ -482,13 +482,27 @@ function renderCard() {
   // El puesto se cuenta entre los barrios que pueden entrar en el top 5
   const pos = state.eligible.indexOf(id) + 1;
   const inCompare = state.compare.includes(id);
+  // Por qué esta nota: la nota es Σ w·n / Σ w, así que cada criterio aporta w·n / Σ w puntos
+  // (y deja de sumar w·(100 − n) / Σ w). Misma regla que score(): sin pesos, todos cuentan igual.
+  let ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : state.weights[c] || 0]));
+  if (Object.values(ws).every((w) => w === 0)) ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : 1]));
+  const W = Object.values(ws).reduce((a, b) => a + b, 0) || 1;
+  const aporta = (c) => ws[c] * (p[`${c}_norm`] ?? 0) / W;
+  const resta = (c) => ws[c] * (100 - (p[`${c}_norm`] ?? 0)) / W;
+  const activos = CRITERIA.filter((c) => ws[c] > 0);
+  const names = (cs) => cs.map((c) => `<b>${esc(t.criteria[c].name)}</b>`).join(t.tipoWords.and);
+  const suma = [...activos].sort((a, b) => aporta(b) - aporta(a)).filter((c) => p[`${c}_norm`] >= 50).slice(0, 2);
+  const lastra = [...activos].sort((a, b) => resta(b) - resta(a)).filter((c) => p[`${c}_norm`] < 50).slice(0, 2);
+  const why = [suma.length ? tpl(t.whyAdds, { a: names(suma) }) : "", lastra.length ? tpl(t.whyDrags, { a: names(lastra) }) : ""]
+    .filter(Boolean).join(" ");
   const metrics = CRITERIA.map((c) => {
     const crit = t.criteria[c], v = p[`${c}_valor`], n = p[`${c}_norm`], w = state.weights[c];
     return `<li class="metric ${w === 0 ? "is-off" : ""}">
       <div class="metric__top"><span class="metric__name">${esc(crit.name)} ${weightDots(w)}</span>
         <span class="metric__val">${v == null ? esc(t.noData) : fmt(v, DECIMALS[c])} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
       <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
-      ${delta(c, v)}
+      <div class="metric__foot">${delta(c, v)}<span class="contrib">${ws[c] > 0
+        ? esc(tpl(t.contrib, { p: fmt(aporta(c), 1) })) : esc(t.contribOff)}</span></div>
     </li>`;
   }).join("");
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
@@ -509,6 +523,7 @@ function renderCard() {
         <span class="muted">${fmt(p.poblacion, 0)} ${esc(t.population.toLowerCase())} · ${fmt(p.densidad_hab_km2, 0)} ${esc(t.density)}</span>
       </div>
     </div>
+    ${why ? `<p class="why">${why}</p>` : ""}
     ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
     <ul class="metrics">${metrics}</ul>

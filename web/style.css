@@ -287,6 +287,10 @@ h1 { font-size: 1.32rem; letter-spacing: -0.02em; font-weight: 700; line-height:
 .bar { height: 8px; background: var(--surface-2); border-radius: 4px; margin: 8px 0 5px; position: relative; }
 .bar span { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; transition: width 0.25s; }
 .bar i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.metric__foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.contrib { font-size: 0.74rem; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.why { margin: -4px 0 14px; font-size: 0.86rem; color: var(--ink-2); line-height: 1.45; }
+.why b { color: var(--ink); font-weight: 600; }
 .delta { font-size: 0.78rem; color: var(--ink-3); }
 .delta span { font-size: 0.6rem; vertical-align: 1px; }
 .delta.good { color: var(--good); } .delta.bad { color: var(--bad); }
