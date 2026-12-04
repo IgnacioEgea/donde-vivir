@@ -27,22 +27,48 @@
   },
   "top5": "Tus 5 barrios",
   "top5Note": "Sin contar zonas casi sin viviendas.",
+  "scatterTitle": "Encaje frente a",
+  "scatterX": "Eje horizontal",
+  "scatterHigher": "más es mejor",
+  "scatterLower": "menos es mejor",
+  "scatterNote": "Cada punto es un barrio; arriba, más encaje con tus pesos. Pasa el ratón para verlo en el mapa.",
   "score": "Encaje",
   "outOf": "/100",
   "legend": "Encaje con tus preferencias",
   "legendLow": "Menos",
   "legendHigh": "Más",
   "legendHatch": "Casi sin viviendas",
+  "viewLabel": "Colorear el mapa por",
+  "viewScore": "Encaje",
+  "legendBetter": "Mejor",
+  "legendWorse": "Peor",
+  "viewTipos": "Tipos de barrio",
+  "tiposTitle": "Tipos de barrio (k-means)",
+  "tiposCount": "{n} barrios",
+  "tiposNote": "Barrios agrupados por cómo puntúan en los seis criterios, sin tener en cuenta tus pesos.",
+  "tipoTitle": "Tipo de barrio",
+  "similar": "Más parecidos:",
+  "tipoWords": {
+    "and": " y ",
+    "average": "en la media",
+    "strong": { "alquiler": "asequible", "aire": "aire limpio", "transporte": "bien conectado", "ruido": "tranquilo", "verde": "verde", "servicios": "con servicios" },
+    "weak": { "alquiler": "caro", "aire": "más contaminación", "transporte": "peor conectado", "ruido": "ruidoso", "verde": "poco verde", "servicios": "menos servicios" }
+  },
   "vsMean": "vs. media de Madrid",
   "better": "mejor",
   "worse": "peor",
   "same": "en la media",
   "noData": "Sin datos",
-  "rank": "Puesto {n} de {total}",
+  "rank": "Puesto {n} de {total} barrios con vivienda",
+  "rankHint": "No cuentan las zonas casi sin viviendas (El Pardo, el aeropuerto), que tampoco entran en el top 5.",
   "population": "Habitantes",
   "density": "hab/km²",
   "whyTitle": "Cómo puntúa en cada criterio",
-  "whyHint": "Barra: 0-100, donde 100 es lo mejor de Madrid. Línea: media de la ciudad.",
+  "whyHint": "Barra: 0-100, donde 100 es lo mejor de Madrid. Línea: media de la ciudad. Los puntos que aporta cada criterio suman la nota.",
+  "whyAdds": "Lo que más le suma: {a}.",
+  "whyDrags": "Lo que más le resta: {a}.",
+  "contrib": "aporta {p} pts",
+  "contribOff": "no cuenta",
   "weightIs": "Tu importancia: {w}",
   "airNote": "Estación de medición más cercana a {d} m: el dato es una estimación.",
   "compareAdd": "Añadir al comparador",
@@ -91,5 +117,127 @@
     ],
     "sourcesTitle": "Fuentes y licencias",
     "downloaded": "descargado el {d}"
+  },
+  "about": {
+    "nav": "Sobre el proyecto",
+    "eyebrow": "Caso de estudio",
+    "title": "Elegir barrio con datos abiertos",
+    "lead": "Quien busca piso en Madrid compara precios en los portales, pero lo que hace que un barrio encaje contigo (el aire, el ruido, el transporte, los parques) está repartido en fuentes públicas que casi nadie cruza. ¿Dónde vivir? las junta en un mapa que se adapta a lo que te importa.",
+    "role": "Diseño de producto, ingeniería de datos y análisis, de principio a fin.",
+    "stats": [
+      [
+        "131",
+        "barrios"
+      ],
+      [
+        "6",
+        "criterios"
+      ],
+      [
+        "8",
+        "fuentes abiertas"
+      ],
+      [
+        "0",
+        "servidores"
+      ]
+    ],
+    "problemTitle": "El problema",
+    "problem": [
+      "Los portales inmobiliarios ordenan por precio y metros. Lo demás hay que buscarlo a mano: un mapa de ruido en un visor, la calidad del aire en un CSV horario, el transporte en ficheros GTFS…",
+      "Cada fuente tiene su propia geometría (secciones censales, estaciones, un ráster, paradas, puntos de OpenStreetMap), su fecha y su licencia. Compararlas barrio a barrio no está al alcance de una persona que solo quiere decidir dónde vivir."
+    ],
+    "processTitle": "Proceso",
+    "process": [
+      {
+        "h": "1. Elegir ciudad y fuentes",
+        "p": "Comparé los datos abiertos de Madrid y Barcelona. Madrid ganó por cobertura: 131 barrios, todo descargable sin registro y aire actualizado cada hora."
+      },
+      {
+        "h": "2. Llevar todo al barrio",
+        "p": "Un pipeline en Python convierte cada fuente a la geometría de los barrios: media ponderada por viviendas para el alquiler, interpolación IDW entre estaciones para el aire, estadística zonal sobre el ráster de ruido, áreas de influencia de paradas para el transporte y conteos de OpenStreetMap por habitante."
+      },
+      {
+        "h": "3. Un método explicable",
+        "p": "Cada indicador se recorta a los percentiles 5 y 95 y se escala a 0-100. La nota es una media ponderada con los pesos que eliges: sencilla de explicar y de comprobar."
+      },
+      {
+        "h": "4. Una interfaz para decidir",
+        "p": "Perfiles para empezar, cuatro niveles de importancia, un top 5, una ficha que explica la nota, un comparador y un enlace que guarda tu elección."
+      },
+      {
+        "h": "5. Analizar el resultado",
+        "p": "Un notebook explora las distribuciones, las correlaciones entre criterios, la robustez del top 5 ante 5.000 combinaciones de pesos y agrupa los barrios en cinco tipos con k-means."
+      },
+      {
+        "h": "6. Automatizar",
+        "p": "GitHub Actions descarga las fuentes y regenera los datos; la web es estática y se publica en Vercel con cada cambio."
+      }
+    ],
+    "decisionsTitle": "Decisiones de diseño",
+    "decisions": [
+      [
+        "Cuatro niveles en vez de deslizadores",
+        "«Nada, poco, bastante, mucho» se decide en un segundo; un deslizador de 0 a 100 invita a dudar entre 62 y 65 sin que cambie nada."
+      ],
+      [
+        "Unidades reales, no solo notas",
+        "La ficha dice «10,4 €/m², un 26 % menos que la media», no «alquiler: 74». Un número con unidades se entiende y se puede comprobar."
+      ],
+      [
+        "La nota se explica sola",
+        "Cada criterio muestra cuántos puntos aporta con tus pesos, y una frase resume qué suma y qué resta."
+      ],
+      [
+        "Colores por quintiles",
+        "Cada tono agrupa a una quinta parte de los barrios, así el mapa siempre tiene contraste, cambies los pesos como los cambies."
+      ],
+      [
+        "Lo dudoso, a la vista",
+        "Las zonas casi sin viviendas se rayan y no entran en el top 5; la ficha avisa cuando el dato de aire está lejos de una estación."
+      ],
+      [
+        "Sin servidor",
+        "Los datos se calculan una vez y la nota se calcula en el navegador: la web es rápida, barata de mantener y funciona con un enlace."
+      ]
+    ],
+    "challengesTitle": "Retos de datos",
+    "challenges": [
+      [
+        "El transporte salía multiplicado por diez",
+        "El GTFS de la EMT añade a cada viaje una fila «informativa» de frecuencias. Expandirla contaba los autobuses varias veces; el análisis exploratorio lo destapó y el pipeline ahora las descarta."
+      ],
+      [
+        "Una fuente que bloquea descargas automáticas",
+        "La web del Ministerio responde con error a los scripts, así que el alquiler (SERPAVI) se descarga a mano y un paso del pipeline lo prepara."
+      ],
+      [
+        "Aire medido en solo 24 puntos",
+        "Se interpola entre estaciones y se guarda la distancia a la más cercana, para avisar cuando el valor es más estimación que medida."
+      ]
+    ],
+    "nextTitle": "Siguientes pasos",
+    "next": [
+      "Ampliar el mapa a toda la Comunidad de Madrid.",
+      "Ver cómo cambia cada barrio con los años (alquiler y aire tienen series largas).",
+      "Contrastar el alquiler declarado con precios de anuncios."
+    ],
+    "stackTitle": "Herramientas",
+    "stack": [
+      "Python · geopandas · rasterstats",
+      "GitHub Actions",
+      "MapLibre GL",
+      "JavaScript sin build",
+      "Jupyter · scikit-learn",
+      "Vercel"
+    ],
+    "linksTitle": "Explora",
+    "links": {
+      "map": "Abrir el mapa",
+      "method": "Metodología",
+      "notebook": "Notebook de análisis",
+      "code": "Código en GitHub"
+    },
+    "by": "Un proyecto de portfolio de Nacho Egea."
   }
 }

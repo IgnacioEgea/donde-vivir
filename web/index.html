@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>¿Dónde vivir? · Madrid</title>
   <meta name="description" content="Mapa interactivo que puntúa los 131 barrios de Madrid según lo que te importa: alquiler, aire, transporte, ruido, zonas verdes y servicios.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="¿Dónde vivir?">
+  <meta property="og:title" content="¿Dónde vivir? · Madrid">
+  <meta property="og:description" content="Mapa interactivo que puntúa los 131 barrios de Madrid según lo que te importa: alquiler, aire, transporte, ruido, zonas verdes y servicios.">
+  <meta property="og:url" content="https://donde-vivir.vercel.app/">
+  <meta property="og:image" content="https://donde-vivir.vercel.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mapa de los barrios de Madrid coloreados según su encaje">
+  <meta property="og:locale" content="es_ES">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141518" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -52,8 +63,19 @@
       <p class="fine" data-i18n="top5Note"></p>
     </section>
 
+    <section class="block">
+      <div class="block__head scatter__head">
+        <h2 class="eyebrow" id="scatter-title"></h2>
+        <select id="scatter-x" class="select"></select>
+      </div>
+      <div id="scatter" class="scatter"></div>
+      <p class="fine" data-i18n="scatterNote"></p>
+    </section>
+
     <footer class="panel__foot">
       <a id="method-link" href="metodologia.html" data-i18n="methodology"></a>
+      <span aria-hidden="true">·</span>
+      <a id="about-link" href="sobre.html" data-i18n="about.nav"></a>
       <span aria-hidden="true">·</span>
       <a href="https://github.com/IgnacioEgea/donde-vivir" target="_blank" rel="noopener" data-i18n="code"></a>
       <span id="updated" class="fine"></span>
@@ -62,10 +84,11 @@
 
   <main class="map-wrap">
     <div id="map"></div>
+    <div class="views" id="views" role="radiogroup"></div>
     <div class="legend" id="legend">
       <span class="legend__title" data-i18n="legend"></span>
       <div class="legend__ramp"></div>
-      <div class="legend__ends"><span data-i18n="legendLow"></span><span data-i18n="legendHigh"></span></div>
+      <div class="legend__ends"></div>
       <div class="legend__hatch"><span class="hatch-swatch"></span><span data-i18n="legendHatch"></span></div>
     </div>
     <div class="tooltip" id="tooltip" hidden></div>

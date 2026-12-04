@@ -11,6 +11,7 @@ async function render() {
   $("#lang-toggle").textContent = t.language;
   $("#lang-toggle").setAttribute("aria-label", t.languageName);
   $("#back").href = lang === "en" ? "./?lang=en" : "./";
+  $("#about-link").href = lang === "en" ? "sobre.html?lang=en" : "sobre.html";
   $("#steps").innerHTML = m.steps.map((s) => `<section class="step"><h3>${esc(s.h)}</h3><p>${esc(s.p)}</p></section>`).join("");
   $("#thead").innerHTML = m.tableHead.map((h) => `<th scope="col">${esc(h)}</th>`).join("");
   $("#tbody").innerHTML = CRITERIA.map((c) => {

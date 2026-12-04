@@ -15,9 +15,15 @@ Mapa interactivo que puntúa los **131 barrios de Madrid** según lo que le impo
 - **Elegir qué te importa**: seis criterios con cuatro niveles (nada, poco, bastante, mucho), o empezar por un perfil (ahorrar, familia, sin coche, tranquilidad…).
 - **Ver el mapa recolorearse** al momento, por quintiles de encaje, con tus 5 barrios numerados. Las zonas casi sin viviendas (< 500 hab/km²) aparecen rayadas y no entran en el top 5.
 - **Abrir la ficha de un barrio**: nota de 0 a 100, puesto, y el valor real de cada criterio frente a la media de Madrid.
+- **Colorear el mapa por un solo criterio** (alquiler en €/m², NO₂, ruido…) con sus valores reales en la leyenda.
+- **Ver por qué un barrio tiene su nota**: cuántos puntos aporta cada criterio con tus pesos.
+- **Explorar los tipos de barrio** (k-means sobre los seis criterios) y los barrios más parecidos a cada uno.
+- **Cruzar encaje y un criterio** en un gráfico de dispersión enlazado al mapa.
 - **Comparar** hasta 3 barrios lado a lado.
 - **Compartir** el resultado: los pesos, el barrio abierto y el comparador viajan en el enlace.
 - **Leer la [metodología](web/metodologia.html)**: indicadores, fuentes, licencias y limitaciones.
+- **Leer el [caso de estudio](https://donde-vivir.vercel.app/sobre.html)**: proceso, decisiones de diseño y retos de datos.
+- **Abrir el [notebook de análisis](notebooks/01_eda_barrios.ipynb)**: distribuciones, correlaciones, robustez del top 5 y clustering.
 - En **español e inglés**, con modo claro y oscuro.
 
 ## Cómo funciona
@@ -48,7 +54,7 @@ URLs, formatos y licencias de cada fuente: [`pipeline/sources.yaml`](pipeline/so
 
 ```
 pipeline/      descarga y cálculo de indicadores (Python)
-notebooks/     análisis exploratorio
+notebooks/     análisis exploratorio (ya ejecutado; lee web/data/barrios.geojson)
 web/           mapa interactivo (HTML + JS + MapLibre, sin build)
 tests/         pruebas del pipeline con datos sintéticos
 scripts/       utilidades (datos de prueba para la web)
