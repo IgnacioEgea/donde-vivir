@@ -26,6 +26,7 @@ const state = {
   t: null, data: null, meta: null, distritos: null,
   byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
+  view: "score", // "score" = encaje; o un criterio para colorear el mapa con su valor real
 };
 let fmt = numberFormatter(state.lang);
 let fmtDate = dateFormatter(state.lang);
@@ -58,17 +59,28 @@ function recompute() {
   state.eligible = state.ranking.filter((id) => !props(id).baja_densidad);
 }
 
-// Cortes por quintiles de la puntuación actual → 5 clases de color
-function breaks() {
-  const vals = state.ranking.map((id) => state.scores.get(id)).sort((a, b) => a - b);
+// Valor que colorea el mapa: el encaje o el valor real del criterio elegido
+const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id) : props(id)[`${view}_valor`];
+// En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte
+const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp().reverse() : ramp();
+
+// Cortes por quintiles del valor actual → 5 clases de color
+function breaks(view = state.view) {
+  const vals = [...state.byId.keys()].map((id) => viewValue(id, view)).filter((v) => v != null).sort((a, b) => a - b);
   const raw = [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.floor(q * (vals.length - 1))] ?? 50);
   for (let i = 1; i < raw.length; i++) if (raw[i] <= raw[i - 1]) raw[i] = raw[i - 1] + 0.01; // MapLibre exige cortes crecientes
   return raw;
 }
+// Color de una puntuación de encaje (top 5, ficha, comparador)
 function classColor(s) {
   if (s == null) return cssVar("--line");
-  const b = breaks(), r = ramp();
+  const b = breaks("score"), r = ramp();
   return r[b.filter((x) => s >= x).length];
+}
+function viewColor(id) {
+  const v = viewValue(id);
+  if (v == null) return cssVar("--line");
+  return viewRamp()[breaks().filter((x) => v >= x).length];
 }
 
 // ------------------------------------------------------------------ URL (enlace compartible)
@@ -79,6 +91,8 @@ function readHash() {
   if (w && /^[0-3]{6}$/.test(w)) CRITERIA.forEach((c, i) => { state.weights[c] = Number(w[i]); });
   const c = (h.get("c") || "").split(",").filter((id) => state.byId.has(id)).slice(0, MAX_COMPARE);
   state.compare = c;
+  const v = h.get("v");
+  state.view = CRITERIA.includes(v) ? v : "score";
   const b = h.get("b");
   return b && state.byId.has(b) ? b : null;
 }
@@ -87,6 +101,7 @@ function writeHash() {
   h.set("w", CRITERIA.map((c) => state.weights[c]).join(""));
   if (state.selected) h.set("b", state.selected);
   if (state.compare.length) h.set("c", state.compare.join(","));
+  if (state.view !== "score") h.set("v", state.view);
   history.replaceState(null, "", `#${h.toString().replace(/%2C/g, ",")}`);
 }
 
@@ -203,12 +218,14 @@ function addLayers() {
   map.on("mousemove", HIT, (e) => {
     const f = e.features[0];
     setHover(f.id);
-    const p = props(f.id), s = state.scores.get(f.id);
+    const p = props(f.id), v = viewValue(f.id), crit = state.t.criteria[state.view];
     tip.hidden = false;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
-    tip.innerHTML = `<span class="tooltip__dot" style="background:${classColor(s)}"></span>
+    tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
       <span><b>${esc(p.nombre)}</b><small>${esc(p.distrito)}</small></span>
-      <span class="tooltip__score">${fmt(s, 0)}</span>`;
+      <span class="tooltip__score">${crit
+        ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
+        : fmt(v, 0)}</span>`;
     map.getCanvas().style.cursor = "pointer";
   });
   map.on("mouseleave", HIT, () => { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
@@ -219,13 +236,17 @@ function addLayers() {
 }
 
 function paint() {
+  renderLegend();
   if (!map?.getLayer("barrios-fill")) return;
-  for (const [id, s] of state.scores) map.setFeatureState({ source: "barrios", id }, { score: s ?? -1 });
+  for (const id of state.byId.keys()) {
+    const v = viewValue(id);
+    map.setFeatureState({ source: "barrios", id }, { v: v ?? 0, nodata: v == null });
+  }
   const [b1, b2, b3, b4] = breaks();
-  const [c1, c2, c3, c4, c5] = ramp();
+  const [c1, c2, c3, c4, c5] = viewRamp();
   map.setPaintProperty("barrios-fill", "fill-color", ["case",
-    ["<", ["coalesce", ["feature-state", "score"], -1], 0], cssVar("--line"),
-    ["step", ["feature-state", "score"], c1, b1, c2, b2, c3, b3, c4, b4, c5]]);
+    ["boolean", ["feature-state", "nodata"], true], cssVar("--line"),
+    ["step", ["feature-state", "v"], c1, b1, c2, b2, c3, b3, c4, b4, c5]]);
   renderMarkers();
 }
 
@@ -240,6 +261,8 @@ function setHover(id) {
 let markers = [];
 function renderMarkers() {
   markers.forEach((m) => m.remove());
+  // Los números del top 5 solo tienen sentido coloreando por encaje
+  if (state.view !== "score") { markers = []; return; }
   markers = state.eligible.slice(0, 5).map((id, i) => {
     const p = props(id);
     const el = document.createElement("button");
@@ -324,7 +347,34 @@ function renderTop5() {
 }
 
 function renderLegend() {
-  $(".legend__ramp").innerHTML = ramp().map((c) => `<span style="background:${c}"></span>`).join("");
+  const t = state.t, view = state.view, crit = t.criteria[view];
+  $(".legend__title").textContent = crit ? `${crit.name} · ${crit.unit}` : t.legend;
+  $(".legend__ramp").innerHTML = viewRamp().map((c) => `<span style="background:${c}"></span>`).join("");
+  const ends = $(".legend__ends");
+  if (!crit) {
+    ends.innerHTML = `<span>${esc(t.legendLow)}</span><span>${esc(t.legendHigh)}</span>`;
+    return;
+  }
+  // Cortes reales bajo la rampa: el lector ve qué valores hay detrás de cada color
+  const b = breaks(), d = DECIMALS[view];
+  ends.innerHTML = `<span class="legend__ticks">${b.map((x) => `<span>${fmt(x, d)}</span>`).join("")}</span>
+    <span class="legend__dir"><span>${esc(HIGHER_IS_BETTER[view] ? t.legendWorse : t.legendBetter)}</span><span>${esc(HIGHER_IS_BETTER[view] ? t.legendBetter : t.legendWorse)}</span></span>`;
+}
+
+function renderViews() {
+  const box = $("#views"), t = state.t;
+  box.setAttribute("aria-label", t.viewLabel);
+  box.innerHTML = ["score", ...CRITERIA].map((v) => `<button type="button" role="radio" data-v="${v}"
+    aria-checked="${state.view === v}">${esc(v === "score" ? t.viewScore : t.criteria[v].name)}</button>`).join("");
+  box.onclick = (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b || b.dataset.v === state.view) return;
+    state.view = b.dataset.v;
+    box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
+    paint(); writeHash();
+  };
+  const on = box.querySelector('[aria-checked="true"]');
+  if (on) box.scrollLeft = on.offsetLeft - 8; // en móvil el selector se desplaza: que se vea el activo
 }
 
 // ------------------------------------------------------------------ buscador
@@ -514,7 +564,7 @@ function renderAll() {
   $("#demo-banner").textContent = state.t.demoBanner;
   document.title = `${state.t.title} · Madrid`;
   map?.getCanvas().setAttribute("aria-label", state.t.mapLabel);
-  renderProfiles(); renderWeights(); renderLegend(); update();
+  renderProfiles(); renderWeights(); renderViews(); update();
 }
 
 async function loadData() {
