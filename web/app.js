@@ -692,6 +692,7 @@ function renderAll() {
   $("#search").placeholder = state.t.searchPlaceholder;
   $("#search").setAttribute("aria-label", state.t.searchPlaceholder);
   $("#method-link").href = `metodologia.html${state.lang === "en" ? "?lang=en" : ""}`;
+  $("#about-link").href = `sobre.html${state.lang === "en" ? "?lang=en" : ""}`;
   $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
   $("#demo-banner").textContent = state.t.demoBanner;
   document.title = `${state.t.title} · Madrid`;

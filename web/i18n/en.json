@@ -117,5 +117,127 @@
     ],
     "sourcesTitle": "Sources and licences",
     "downloaded": "downloaded on {d}"
+  },
+  "about": {
+    "nav": "About the project",
+    "eyebrow": "Case study",
+    "title": "Choosing a neighbourhood with open data",
+    "lead": "Flat hunters in Madrid compare prices on property portals, but what makes a neighbourhood right for you (air, noise, transport, parks) is scattered across public sources that hardly anyone combines. ¿Dónde vivir? brings them together in a map that adapts to what matters to you.",
+    "role": "Product design, data engineering and analysis, end to end.",
+    "stats": [
+      [
+        "131",
+        "neighbourhoods"
+      ],
+      [
+        "6",
+        "criteria"
+      ],
+      [
+        "8",
+        "open sources"
+      ],
+      [
+        "0",
+        "servers"
+      ]
+    ],
+    "problemTitle": "The problem",
+    "problem": [
+      "Property portals sort by price and size. Everything else has to be dug up by hand: a noise map in one viewer, air quality in an hourly CSV, public transport in GTFS files…",
+      "Each source has its own geometry (census tracts, stations, a raster, stops, OpenStreetMap points), its own date and its own licence. Comparing them neighbourhood by neighbourhood is out of reach for someone who just wants to decide where to live."
+    ],
+    "processTitle": "Process",
+    "process": [
+      {
+        "h": "1. Pick a city and sources",
+        "p": "I compared the open data of Madrid and Barcelona. Madrid won on coverage: 131 neighbourhoods, everything downloadable without sign-up and hourly air data."
+      },
+      {
+        "h": "2. Bring everything to the neighbourhood",
+        "p": "A Python pipeline turns each source into neighbourhood geometry: a housing-weighted mean for rent, IDW interpolation between stations for air, zonal statistics over the noise raster, stop catchment areas for transport and OpenStreetMap counts per resident."
+      },
+      {
+        "h": "3. An explainable method",
+        "p": "Each indicator is clipped to the 5th and 95th percentiles and scaled to 0-100. The score is a weighted mean using your weights: easy to explain and to check."
+      },
+      {
+        "h": "4. An interface for deciding",
+        "p": "Profiles to start with, four importance levels, a top 5, a card that explains the score, a comparison table and a link that keeps your choices."
+      },
+      {
+        "h": "5. Analyse the result",
+        "p": "A notebook explores distributions, correlations between criteria and how robust the top 5 is across 5,000 weight combinations, and groups neighbourhoods into five types with k-means."
+      },
+      {
+        "h": "6. Automate",
+        "p": "GitHub Actions downloads the sources and rebuilds the data; the site is static and deploys to Vercel on every change."
+      }
+    ],
+    "decisionsTitle": "Design decisions",
+    "decisions": [
+      [
+        "Four levels instead of sliders",
+        "“Not at all, a little, quite, a lot” takes a second; a 0-100 slider invites agonising between 62 and 65 for no difference."
+      ],
+      [
+        "Real units, not just scores",
+        "The card says “€10.4/m², 26% below average”, not “rent: 74”. A number with units can be understood and checked."
+      ],
+      [
+        "The score explains itself",
+        "Each criterion shows how many points it adds with your weights, and one sentence sums up what helps and what hurts."
+      ],
+      [
+        "Quintile colours",
+        "Each shade holds a fifth of the neighbourhoods, so the map always has contrast whatever weights you choose."
+      ],
+      [
+        "Doubts in plain sight",
+        "Areas with hardly any homes are hatched and kept out of the top 5; the card warns when the air value is far from a station."
+      ],
+      [
+        "No server",
+        "Data is computed once and the score in the browser: the site is fast, cheap to run and works from a link."
+      ]
+    ],
+    "challengesTitle": "Data challenges",
+    "challenges": [
+      [
+        "Transport came out ten times too high",
+        "EMT's GTFS adds an “informative” frequency row to each trip. Expanding it counted buses several times; exploratory analysis exposed it and the pipeline now drops those rows."
+      ],
+      [
+        "A source that blocks automated downloads",
+        "The Ministry's site rejects scripts, so the rent data (SERPAVI) is downloaded by hand and a pipeline step prepares it."
+      ],
+      [
+        "Air measured at only 24 points",
+        "Values are interpolated between stations and the distance to the nearest one is kept, to warn when the value is more estimate than measurement."
+      ]
+    ],
+    "nextTitle": "Next steps",
+    "next": [
+      "Extend the map to the whole Community of Madrid.",
+      "Show how each neighbourhood changes over the years (rent and air have long series).",
+      "Compare declared rents with listing prices."
+    ],
+    "stackTitle": "Tools",
+    "stack": [
+      "Python · geopandas · rasterstats",
+      "GitHub Actions",
+      "MapLibre GL",
+      "Build-free JavaScript",
+      "Jupyter · scikit-learn",
+      "Vercel"
+    ],
+    "linksTitle": "Explore",
+    "links": {
+      "map": "Open the map",
+      "method": "Methodology",
+      "notebook": "Analysis notebook",
+      "code": "Code on GitHub"
+    },
+    "by": "A portfolio project by Nacho Egea."
   }
 }
