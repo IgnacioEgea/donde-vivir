@@ -137,6 +137,51 @@ def _download_once(url: str, dest_dir: Path, verify: bool | str = True, referer:
     return path
 
 
+def _seguir_boton(path: Path, url: str) -> Path | None:
+    """Si la descarga devolvió una página con un formulario o enlace de descarga, lo sigue."""
+    html = path.read_bytes()[:200000].decode("utf-8", "replace")
+    i = html.lower().find("descargar fichero")
+    if i >= 0:
+        print("  · página intermedia: " + re.sub(r"\s+", " ", html[max(0, i - 900):i + 300]))
+    destino = None
+    for m in re.finditer(r"<form\b([^>]*)>(.*?)</form>", html, re.S | re.I):
+        attrs, body = m.group(1), m.group(2)
+        if "descargar" not in body.lower():
+            continue
+        action = re.search(r'action\s*=\s*["\']([^"\']*)', attrs, re.I)
+        method = re.search(r'method\s*=\s*["\']?(\w+)', attrs, re.I)
+        campos = {}
+        for tag in re.findall(r"<input\b[^>]*>", body, re.I):
+            at = dict((k.lower(), v) for k, v in re.findall(r'(\w+)\s*=\s*["\']([^"\']*)', tag))
+            if at.get("name") and at.get("type", "text").lower() != "submit":
+                campos[at["name"]] = at.get("value", "")
+        destino = (urljoin(url, action.group(1) if action else url),
+                   (method.group(1) if method else "get").lower(), campos)
+        break
+    if destino is None:
+        a = re.search(r'<a[^>]+href\s*=\s*["\']([^"\']+)["\'][^>]*>\s*(?:<[^>]+>\s*)*Descargar', html, re.I)
+        if a:
+            destino = (urljoin(url, a.group(1)), "get", {})
+    if destino is None:
+        return None
+    action, method, campos = destino
+    print(f"  · sigo el botón: {method.upper()} {action} {campos}")
+    headers = {**HEADERS, "Referer": url}
+    r = (SESSION.post(action, data=campos, headers=headers, timeout=TIMEOUT, stream=True) if method == "post"
+         else SESSION.get(action, params=campos or None, headers=headers, timeout=TIMEOUT, stream=True))
+    with r:
+        r.raise_for_status()
+        out = path.parent / filename_from(r, action)
+        with open(out, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1 << 20):
+                f.write(chunk)
+    if out != path:
+        path.unlink(missing_ok=True)
+    if zipfile.is_zipfile(out) and out.suffix != ".zip":
+        out = out.rename(out.with_suffix(".zip"))
+    return out
+
+
 def filename_from(resp: requests.Response, url: str) -> str:
     cd = resp.headers.get("content-disposition", "")
     m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', cd)
@@ -199,6 +244,11 @@ def main(only: list[str]) -> int:
                                 print(f"  ✗ {alt}: {type(exc2).__name__}")
                         else:
                             raise
+                    if "zip" in str(src.get("formato", "")) and not zipfile.is_zipfile(path):
+                        # Página intermedia con un botón «Descargar fichero» (MITECO)
+                        nuevo = _seguir_boton(path, url)
+                        if nuevo is not None:
+                            path = nuevo
                     if "zip" in str(src.get("formato", "")) and not zipfile.is_zipfile(path):
                         html = path.read_bytes()[:20000].decode("utf-8", "replace")
                         titulo = re.search(r"<title>(.*?)</title>", html, re.S | re.I)
