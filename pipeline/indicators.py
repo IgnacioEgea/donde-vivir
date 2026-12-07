@@ -193,6 +193,10 @@ def _db_inferior(v) -> float:
 
 def _ruido_mer_mitecco(zones: gpd.GeoDataFrame, raw: Path, umbral: float) -> pd.Series:
     shps = sorted(p for d in raw.glob("ruido_mer*") for ext in ("*.shp", "*.geojson") for p in d.rglob(ext))
+    # Preparado a mano con pipeline/prepare_ruido_mer.py (los ZIP del MITECO no se pueden bajar con un script)
+    preparado = raw.parent / "external" / "ruido_mer_cm.geojson"
+    if preparado.exists():
+        shps.append(preparado)
     if not shps:
         return _nan(zones, "Ruido: faltan los mapas estratégicos del MITECO (ruido_mer)")
     bbox = tuple(zones.total_bounds)
