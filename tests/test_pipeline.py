@@ -123,10 +123,10 @@ def raw(tmp_path, monkeypatch):
 
     # Ruido fuera de la capital: mapa del MITECO con una franja de 65-70 dB que
     # cubre la mitad sur del municipio de prueba
-    (r / "ruido_mer_carreteras").mkdir()
+    (r / "ruido_mer").mkdir()
     gpd.GeoDataFrame({"Rango": ["65-70", "55-60"]},
                      geometry=[box(X0 + 2000, Y0, X0 + 3000, Y0 + 1000), box(X0 + 2000, Y0 + 1000, X0 + 3000, Y0 + 2000)],
-                     crs=ind.CRS_M).to_file(r / "ruido_mer_carreteras" / "mer.shp")
+                     crs=ind.CRS_M).to_crs(4326).to_file(r / "ruido_mer" / "carreteras_lden.geojson", driver="GeoJSON")
 
     # Secciones censales: una por barrio de la capital y dos en un municipio vecino
     ext = tmp_path / "external"

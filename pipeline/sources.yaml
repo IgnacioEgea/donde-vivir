@@ -80,44 +80,19 @@ madrid:
 
   # Ruido fuera de la capital: Mapas Estratégicos de Ruido del MITECO (Lden),
   # ámbito nacional; el pipeline recorta la Comunidad de Madrid.
-  - id: ruido_mer_aglomeraciones
+  # Fuera de la capital: Mapas Estratégicos de Ruido (3.ª fase) del MITECO
+  # (aglomeraciones, grandes carreteras, ferrocarriles y aeropuertos). La página
+  # de descarga en ZIP pide resolver un reto anti-robots, así que se usa su
+  # servicio OGC API - Features, recortado a la Comunidad de Madrid.
+  - id: ruido_mer
     criterio: ruido
-    titulo: Mapas Estratégicos de Ruido. Aglomeraciones (Lden, MITECO)
+    titulo: Mapas Estratégicos de Ruido, 3.ª fase (Lden, MITECO)
     ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
-    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aglomeraciones_lden.zip
-    formato: shp-zip
+    ogcapi:
+      url: https://wmts.mapama.gob.es/sig-api/ogc/features/v1
+      buscar: [lden]
+      bbox: [-4.58, 39.88, -3.05, 41.17]
     licencia: MITECO (reutilización libre citando la fuente)
-    referer: true
-    opcional: true
-
-  - id: ruido_mer_carreteras
-    criterio: ruido
-    titulo: Mapas Estratégicos de Ruido. Grandes carreteras (Lden, MITECO)
-    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
-    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-carreteras_lden.zip
-    formato: shp-zip
-    licencia: MITECO (reutilización libre citando la fuente)
-    referer: true
-    opcional: true
-
-  - id: ruido_mer_ferrocarril
-    criterio: ruido
-    titulo: Mapas Estratégicos de Ruido. Grandes ejes ferroviarios (Lden, MITECO)
-    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
-    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-lineas_ferroviarias_lden.zip
-    formato: shp-zip
-    licencia: MITECO (reutilización libre citando la fuente)
-    referer: true
-    opcional: true
-
-  - id: ruido_mer_aeropuertos
-    criterio: ruido
-    titulo: Mapas Estratégicos de Ruido. Grandes aeropuertos (Lden, MITECO)
-    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
-    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aeropuertos_lden.zip
-    formato: shp-zip
-    licencia: MITECO (reutilización libre citando la fuente)
-    referer: true
     opcional: true
 
   - id: gtfs_emt

@@ -192,9 +192,9 @@ def _db_inferior(v) -> float:
 
 
 def _ruido_mer_mitecco(zones: gpd.GeoDataFrame, raw: Path, umbral: float) -> pd.Series:
-    shps = sorted(p for d in raw.glob("ruido_mer_*") for p in d.rglob("*.shp"))
+    shps = sorted(p for d in raw.glob("ruido_mer*") for ext in ("*.shp", "*.geojson") for p in d.rglob(ext))
     if not shps:
-        return _nan(zones, "Ruido: faltan los mapas estratégicos del MITECO (ruido_mer_*)")
+        return _nan(zones, "Ruido: faltan los mapas estratégicos del MITECO (ruido_mer)")
     bbox = tuple(zones.total_bounds)
     capas = []
     for shp in shps:
@@ -206,6 +206,12 @@ def _ruido_mer_mitecco(zones: gpd.GeoDataFrame, raw: Path, umbral: float) -> pd.
             continue
         if g.empty:
             continue
+        g = g[g.geometry.notna()]
+        tipos = g.geom_type.value_counts().to_dict()
+        if not any("Polygon" in t for t in tipos):
+            print(f"  ! {shp.parent.name}/{shp.name}: sin polígonos ({tipos}); columnas {list(g.columns)}")
+            continue
+        g = g[g.geom_type.str.contains("Polygon")]
         cand = [c for c in g.columns if c != "geometry" and re.search(r"db|rango|range|gridcode|nivel|isof|lden|valor|class",
                                                                        c, re.I)]
         col = next((c for c in cand if g[c].map(_db_inferior).between(30, 90).mean() > 0.8), None)
