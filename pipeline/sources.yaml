@@ -87,6 +87,7 @@ madrid:
     url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aglomeraciones_lden.zip
     formato: shp-zip
     licencia: MITECO (reutilización libre citando la fuente)
+    referer: true
     opcional: true
 
   - id: ruido_mer_carreteras
@@ -96,6 +97,7 @@ madrid:
     url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-carreteras_lden.zip
     formato: shp-zip
     licencia: MITECO (reutilización libre citando la fuente)
+    referer: true
     opcional: true
 
   - id: ruido_mer_ferrocarril
@@ -105,6 +107,7 @@ madrid:
     url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-lineas_ferroviarias_lden.zip
     formato: shp-zip
     licencia: MITECO (reutilización libre citando la fuente)
+    referer: true
     opcional: true
 
   - id: ruido_mer_aeropuertos
@@ -114,6 +117,7 @@ madrid:
     url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aeropuertos_lden.zip
     formato: shp-zip
     licencia: MITECO (reutilización libre citando la fuente)
+    referer: true
     opcional: true
 
   - id: gtfs_emt
@@ -122,6 +126,11 @@ madrid:
     ficha: https://datos.gob.es/en/catalogo/l01280796-emt-gtfs-general-transit-feed-specification1
     url: https://datos.emtmadrid.es/dataset/9b23259a-4491-494b-9695-36a7709b2c12/resource/3cba2058-9833-422c-a704-bf992d31d2ee/download/gtfs_emt.zip
     formato: gtfs
+    # Si el portal de la EMT no responde: su servidor GTFS y la copia diaria de
+    # Mobility Database (feed mdb-793)
+    alternativas:
+      - https://servicios.emtmadrid.es:8443/gtfs/transitemt.zip
+      - https://files.mobilitydatabase.org/mdb-793/latest.zip
     licencia: Condiciones de uso de EMT MobilityLabs
 
   # Los GTFS del Consorcio están en un portal ArcGIS Hub. El identificador del
@@ -199,10 +208,11 @@ madrid:
 
 # OpenStreetMap se consulta con Overpass (ver pipeline/osm.py).
 osm:
-  overpass: https://overpass-api.de/api/interpreter
+  # Extracto diario de la Comunidad de Madrid (Geofabrik)
+  extracto: https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf
   licencia: ODbL · © colaboradores de OpenStreetMap
-  # Comunidad de Madrid
-  area: 'area["ISO3166-2"="ES-MD"]["boundary"="administrative"]'
+  # Filtros con sintaxis de Overpass: tipo (n, w, r) y condiciones; la primera
+  # debe ser una igualdad (la usa osmium tags-filter), el resto se aplica después
   categorias:
     verde:
       - 'nwr["leisure"="park"]'

@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 WEB = ROOT / "web" / "data"
+COBERTURA_MINIMA = 0.5  # fracción de zonas con dato por criterio para publicar
 DENSIDAD_MINIMA = 500  # hab/km² de suelo residencial; por debajo, la zona no entra en el top 5
 
 
@@ -166,6 +167,12 @@ def main() -> int:
     print("\nCobertura por criterio (barrios con dato):")
     for c in CRITERIOS:
         print(f"  {c:11} {df[f'{c}_valor'].notna().sum():3d} / {len(df)}")
+    # Si falla una fuente, mejor no publicar: sin datos en más de la mitad de las
+    # zonas, el criterio engañaría (la ejecución falla y el bot no sube nada)
+    incompletos = [c for c in CRITERIOS if df[f"{c}_valor"].notna().mean() < COBERTURA_MINIMA]
+    if incompletos:
+        print(f"\n✗ Cobertura insuficiente en: {', '.join(incompletos)}. No se publican estos datos.")
+        return 1
     return 0
 
 

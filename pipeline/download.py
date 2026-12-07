@@ -30,6 +30,8 @@ RAW = ROOT / "data" / "raw"
 SOURCES = Path(__file__).resolve().parent / "sources.yaml"
 HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1 (+https://github.com)"}
 TIMEOUT = 120
+# Una sesión para todo: algunos portales (MITECO) piden la cookie de su página
+SESSION = requests.Session()
 
 
 def load_sources() -> list[dict]:
@@ -78,12 +80,12 @@ def discover_links(page_url: str) -> list[str]:
     return links
 
 
-def download(url: str, dest_dir: Path, retries: int = 4) -> Path:
+def download(url: str, dest_dir: Path, retries: int = 4, referer: str | None = None) -> Path:
     """Descarga con reintentos: algunos portales cortan conexiones de vez en cuando."""
     verify: bool | str = True
     for attempt in range(1, retries + 1):
         try:
-            return _download_once(url, dest_dir, verify)
+            return _download_once(url, dest_dir, verify, referer)
         except requests.exceptions.SSLError:
             if verify is not True:
                 raise
@@ -120,9 +122,10 @@ def _bundle_con_intermedio(host: str) -> str:
     return str(bundle)
 
 
-def _download_once(url: str, dest_dir: Path, verify: bool | str = True) -> Path:
+def _download_once(url: str, dest_dir: Path, verify: bool | str = True, referer: str | None = None) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
-    with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True, verify=verify) as r:
+    headers = {**HEADERS, **({"Referer": referer} if referer else {})}
+    with SESSION.get(url, headers=headers, timeout=TIMEOUT, stream=True, verify=verify) as r:
         r.raise_for_status()
         name = filename_from(r, url)
         path = dest_dir / name
@@ -175,10 +178,32 @@ def main(only: list[str]) -> int:
                 entry["estado"] = "sin_url"
                 print("  · sin URL fija todavía (revisar enlaces descubiertos)")
             else:
+                referer = None
+                if src.get("referer") and src.get("ficha"):
+                    # Visita antes la página de descarga, como haría un navegador
+                    referer = src["ficha"]
+                    SESSION.get(referer, headers=HEADERS, timeout=TIMEOUT)
                 for url in urls:
-                    path = download(url, RAW / sid)
+                    try:
+                        path = download(url, RAW / sid, referer=referer)
+                    except Exception as exc:
+                        alternativas = src.get("alternativas") if len(urls) == 1 else None
+                        if not alternativas:
+                            raise
+                        print(f"  ✗ {type(exc).__name__}: pruebo las alternativas")
+                        for alt in alternativas:
+                            try:
+                                path, url = download(alt, RAW / sid, retries=2), alt
+                                break
+                            except Exception as exc2:
+                                print(f"  ✗ {alt}: {type(exc2).__name__}")
+                        else:
+                            raise
                     if "zip" in str(src.get("formato", "")) and not zipfile.is_zipfile(path):
-                        muestra = path.read_bytes()[:400].decode("utf-8", "replace").replace("\n", " ")
+                        html = path.read_bytes()[:20000].decode("utf-8", "replace")
+                        titulo = re.search(r"<title>(.*?)</title>", html, re.S | re.I)
+                        texto = re.sub(r"<[^>]+>|\s+", " ", re.sub(r"(?is)<(script|style).*?</\1>", "", html))
+                        muestra = f"título «{titulo.group(1).strip() if titulo else '-'}» · {texto.strip()[:300]}"
                         path.unlink()
                         raise RuntimeError(f"se esperaba un ZIP y llegó otra cosa ({path.name}): {muestra}")
                     entry.update(estado="ok", url=url, fichero=str(path.relative_to(ROOT)),

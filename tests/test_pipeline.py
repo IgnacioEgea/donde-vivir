@@ -155,6 +155,7 @@ def raw(tmp_path, monkeypatch):
     gpd.GeoDataFrame({"name": ["Urbanización"]}, geometry=[box(X0 + 2000, Y0 + 1000, X0 + 3000, Y0 + 1100)],
                      crs=ind.CRS_M).to_crs(4326).to_file(r / "osm" / "residencial.geojson", driver="GeoJSON")
 
+    monkeypatch.setattr(build, "COBERTURA_MINIMA", 0)  # el alquiler falta a propósito
     monkeypatch.setattr(build, "RAW", r)
     monkeypatch.setattr(build, "PROCESSED", tmp_path / "processed")
     monkeypatch.setattr(build, "WEB", tmp_path / "web")
@@ -253,6 +254,17 @@ def test_service_day_ignores_overlap(tmp_path):
     day, active = ind._service_day(z)
     assert len(active) == 1
     assert day != "20261201"
+
+
+def test_osm_filters():
+    import osm
+    expr, conds = osm.parse_filter('nwr["leisure"="garden"]["access"!="private"]')
+    assert expr == "nwr/leisure=garden"
+    assert osm.matches({"leisure": "garden"}, conds)
+    assert not osm.matches({"leisure": "garden", "access": "private"}, conds)
+    for filters in osm.CONFIG["categorias"].values():
+        for f in filters:
+            osm.parse_filter(f)
 
 
 def test_tipos_y_parecidos():

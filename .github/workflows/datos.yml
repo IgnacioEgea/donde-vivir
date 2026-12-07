@@ -53,6 +53,9 @@ jobs:
           key: osm-cm-${{ github.run_id }}
           restore-keys: osm-cm-
 
+      - name: Instalar osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+
       - name: Descargar OpenStreetMap
         # En un push no hay inputs: se descarga siempre
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
