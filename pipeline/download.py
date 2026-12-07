@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
+import subprocess
 import sys
 import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 import yaml
@@ -78,21 +80,49 @@ def discover_links(page_url: str) -> list[str]:
 
 def download(url: str, dest_dir: Path, retries: int = 4) -> Path:
     """Descarga con reintentos: algunos portales cortan conexiones de vez en cuando."""
+    verify: bool | str = True
     for attempt in range(1, retries + 1):
         try:
-            return _download_once(url, dest_dir)
+            return _download_once(url, dest_dir, verify)
+        except requests.exceptions.SSLError:
+            if verify is not True:
+                raise
+            # Algunos servidores (p. ej. el INE) no envían el certificado intermedio.
+            # Se descarga de la URL que indica el propio certificado y se verifica igual.
+            verify = _bundle_con_intermedio(urlparse(url).hostname)
+            print("  · el servidor no envía su certificado intermedio: lo descargo y verifico de nuevo")
         except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if attempt == retries or (status is not None and status < 500 and status != 429):
                 raise
             print(f"  · intento {attempt} fallido ({type(exc).__name__}); reintento en {15 * attempt} s")
             time.sleep(15 * attempt)
-    raise RuntimeError("inalcanzable")
+    raise RuntimeError(f"No se pudo descargar {url}")
 
 
-def _download_once(url: str, dest_dir: Path) -> Path:
+def _bundle_con_intermedio(host: str) -> str:
+    """Raíces de certifi + el certificado intermedio que anuncia el servidor (AIA)."""
+    import certifi
+
+    leaf = ssl.get_server_certificate((host, 443))
+    aia = subprocess.run(["openssl", "x509", "-noout", "-ext", "authorityInfoAccess"],
+                         input=leaf, capture_output=True, text=True).stdout
+    m = re.search(r"CA Issuers - URI:(\S+)", aia)
+    if not m:
+        raise RuntimeError(f"{host}: el certificado no indica dónde está su intermedio")
+    der = requests.get(m.group(1), headers=HEADERS, timeout=TIMEOUT).content
+    fmt = "PEM" if der.lstrip().startswith(b"-----") else "DER"
+    pem = subprocess.run(["openssl", "x509", "-inform", fmt, "-outform", "PEM"],
+                         input=der, capture_output=True, check=True).stdout
+    bundle = RAW / f".ca-{host}.pem"
+    bundle.parent.mkdir(parents=True, exist_ok=True)
+    bundle.write_bytes(Path(certifi.where()).read_bytes() + b"\n" + pem)
+    return str(bundle)
+
+
+def _download_once(url: str, dest_dir: Path, verify: bool | str = True) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
-    with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True) as r:
+    with requests.get(url, headers=HEADERS, timeout=TIMEOUT, stream=True, verify=verify) as r:
         r.raise_for_status()
         name = filename_from(r, url)
         path = dest_dir / name
@@ -147,6 +177,10 @@ def main(only: list[str]) -> int:
             else:
                 for url in urls:
                     path = download(url, RAW / sid)
+                    if "zip" in str(src.get("formato", "")) and not zipfile.is_zipfile(path):
+                        muestra = path.read_bytes()[:400].decode("utf-8", "replace").replace("\n", " ")
+                        path.unlink()
+                        raise RuntimeError(f"se esperaba un ZIP y llegó otra cosa ({path.name}): {muestra}")
                     entry.update(estado="ok", url=url, fichero=str(path.relative_to(ROOT)),
                                  bytes=path.stat().st_size, contenido=unzip(path)[:50])
                     print(f"  ✓ {path.name} ({path.stat().st_size / 1e6:.1f} MB)")

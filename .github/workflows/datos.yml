@@ -47,7 +47,7 @@ jobs:
       # Overpass falla a ratos: se guarda la última descarga buena de cada
       # categoría y, si una consulta falla, se reutiliza la anterior
       - name: Recuperar OpenStreetMap de la ejecución anterior
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: data/raw/osm
           key: osm-cm-${{ github.run_id }}
@@ -60,6 +60,15 @@ jobs:
         timeout-minutes: 60
         continue-on-error: true
         run: python -u pipeline/osm.py
+
+      # Se guarda aunque falle algo después (o alguna consulta de Overpass):
+      # la siguiente ejecución reutiliza lo que sí se descargó
+      - name: Guardar OpenStreetMap para la próxima ejecución
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw/osm
+          key: osm-cm-${{ github.run_id }}
 
       - name: Revisar lo descargado
         continue-on-error: true
