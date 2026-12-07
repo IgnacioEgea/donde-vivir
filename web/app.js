@@ -34,6 +34,9 @@ const state = {
   scatterX: "alquiler", // eje X del gráfico de dispersión
 };
 let fmt = numberFormatter(state.lang);
+// Subtítulo de una zona: el distrito en la capital, «Municipio» fuera de ella
+const zoneSub = (p) => (p.tipo_zona === "municipio" ? state.t.municipality
+  : p.tipo_zona === "barrio" && state.t.capitalDistrict ? state.t.capitalDistrict.replace("{d}", p.distrito) : p.distrito || "");
 let fmtDate = dateFormatter(state.lang);
 
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -243,7 +246,7 @@ function addLayers() {
     tip.hidden = false;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
     tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
-      <span><b>${esc(p.nombre)}</b><small>${esc(p.distrito)}</small></span>
+      <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
       ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
         ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
         : fmt(v, 0)}</span>`}`;
@@ -366,7 +369,7 @@ function renderTop5() {
     const p = props(id), s = state.scores.get(id);
     return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
       <span class="rank">${i + 1}</span>
-      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(p.distrito)}</span></span>
+      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span></span>
       <span class="top5__score"><span class="val">${fmt(s, 0)}</span>
         <span class="meter"><span style="width:${s}%;background:${classColor(s)}"></span></span></span>
     </button></li>`;
@@ -498,7 +501,7 @@ function initSearch() {
     list.innerHTML = items.length ? items.map((id, i) => {
       const p = props(id);
       return `<li role="option" id="opt-${id}" data-id="${id}" aria-selected="${i === active}">
-        <span>${esc(p.nombre)}<small>${esc(p.distrito)}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
+        <span>${esc(p.nombre)}<small>${esc(zoneSub(p))}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
     }).join("") : `<li class="search__empty">${esc(state.t.searchEmpty)}</li>`;
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
@@ -508,7 +511,7 @@ function initSearch() {
   input.oninput = () => {
     const q = norm(input.value.trim());
     if (!q) return close();
-    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${props(id).distrito}`).includes(q)).slice(0, 7);
+    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q)).slice(0, 7);
     active = items.length ? 0 : -1;
     draw();
   };
@@ -589,7 +592,7 @@ function renderCard() {
   card.innerHTML = `
     <div class="card__grip" aria-hidden="true"></div>
     <header class="card__head">
-      <div><span class="eyebrow">${esc(p.distrito)}</span><h2>${esc(p.nombre)}</h2></div>
+      <div><span class="eyebrow">${esc(zoneSub(p))}</span><h2>${esc(p.nombre)}</h2></div>
       <button class="icon-btn" id="card-close" type="button" aria-label="${esc(t.close)}">
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </header>
@@ -657,7 +660,7 @@ function renderCompare() {
     <thead><tr><th scope="col"><span class="sr">${esc(t.criteria.alquiler.name)}</span></th>${ids.map((id) => {
       const p = props(id);
       return `<th scope="col"><button type="button" class="compare__name" data-open="${id}">${esc(p.nombre)}</button>
-        <small>${esc(p.distrito)}</small>
+        <small>${esc(zoneSub(p))}</small>
         <button type="button" class="icon-btn icon-btn--sm" data-remove="${id}" aria-label="${esc(t.compareRemove)}">
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></th>`;
     }).join("")}</tr></thead>

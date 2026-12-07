@@ -144,7 +144,8 @@ def main() -> int:
     WEB.mkdir(parents=True, exist_ok=True)
     web.to_file(WEB / "barrios.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
     if "distrito" in web.columns:
-        distritos(web).to_file(WEB / "distritos.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
+        # Contornos de los distritos de la capital (los municipios no tienen)
+        distritos(web[web["tipo_zona"] == "barrio"]).to_file(WEB / "distritos.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
 
     manifest = json.loads((RAW / "manifest.json").read_text()) if (RAW / "manifest.json").exists() else {}
     cfg = yaml.safe_load((Path(__file__).parent / "sources.yaml").read_text(encoding="utf-8"))
