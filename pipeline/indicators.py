@@ -1,8 +1,12 @@
-"""Cálculo de cada indicador a nivel de barrio.
+"""Cálculo de cada indicador por sección censal.
 
-Todas las funciones reciben el GeoDataFrame de barrios en EPSG:25830 (metros)
-con las columnas `barrio_id` y `poblacion`, y devuelven una Series indexada
-por `barrio_id`. Si falta una fuente devuelven NaN y lo explican por consola.
+Todas las funciones reciben un GeoDataFrame de zonas en EPSG:25830 (metros) con
+las columnas `barrio_id` (aquí, el código de sección), `poblacion` y, si
+existen, `punto` (dónde vive la gente: dentro del suelo residencial),
+`residencial` (geometría del suelo residencial) y `cumun` (municipio). Devuelven
+una Series indexada por `barrio_id`. Si falta una fuente devuelven NaN y lo
+explican por consola. build.py agrega después las secciones a barrios y
+municipios ponderando por población.
 """
 
 from __future__ import annotations
@@ -21,6 +25,13 @@ CRS_M = "EPSG:25830"  # ETRS89 / UTM 30N, la proyección oficial en Madrid
 def _nan(barrios: gpd.GeoDataFrame, why: str) -> pd.Series:
     print(f"  ! {why}")
     return pd.Series(np.nan, index=barrios["barrio_id"], dtype=float)
+
+
+def _punto(zones: gpd.GeoDataFrame) -> gpd.GeoSeries:
+    """Punto de referencia de cada zona: el de su suelo residencial o su punto interior."""
+    if "punto" in zones.columns:
+        return gpd.GeoSeries(zones["punto"].to_numpy(), index=zones.index, crs=zones.crs)
+    return zones.geometry.representative_point()
 
 
 def _find_col(df: pd.DataFrame, *candidates: str) -> str | None:
@@ -45,18 +56,25 @@ def no2_annual_by_station(hourly_csv: Path, months: int = 12) -> pd.Series:
     Formato del Ayuntamiento: una fila por estación, magnitud y día, con columnas
     H01..H24 (valor) y V01..V24 (validación, "V" = válido).
     """
-    df = read_csv_any(hourly_csv, sep=";", low_memory=False)
-    df.columns = [c.upper().strip() for c in df.columns]
-    df = df[df["MAGNITUD"] == NO2]
-    df["FECHA"] = pd.to_datetime(dict(year=df["ANO"], month=df["MES"], day=df["DIA"]))
+    frames = []
+    for path in ([hourly_csv] if isinstance(hourly_csv, Path) else hourly_csv):
+        d = read_csv_any(path, sep=";", dtype=str, low_memory=False)
+        d.columns = [c.upper().strip() for c in d.columns]
+        frames.append(d)
+    df = pd.concat(frames, ignore_index=True)
+    df = df[pd.to_numeric(df["MAGNITUD"], errors="coerce") == NO2].copy()
+    df["FECHA"] = pd.to_datetime(dict(year=pd.to_numeric(df["ANO"]), month=pd.to_numeric(df["MES"]),
+                                      day=pd.to_numeric(df["DIA"])), errors="coerce")
     end = df["FECHA"].max()
     df = df[df["FECHA"] > end - pd.DateOffset(months=months)]
     hours = [f"{h:02d}" for h in range(1, 25)]
-    vals = df[[f"H{h}" for h in hours]].to_numpy(dtype=float)
-    valid = df[[f"V{h}" for h in hours]].to_numpy() == "V"
+    # La Comunidad escribe los decimales con coma ("0,2"); el Ayuntamiento, con punto
+    vals = df[[f"H{h}" for h in hours]].apply(
+        lambda c: pd.to_numeric(c.str.replace(",", ".", regex=False), errors="coerce")).to_numpy(dtype=float, copy=True)
+    valid = df[[f"V{h}" for h in hours]].apply(lambda c: c.str.strip()).to_numpy() == "V"
     vals[~valid] = np.nan
     station = df["PUNTO_MUESTREO"].astype(str).str[:8] if "PUNTO_MUESTREO" in df else (
-        df["PROVINCIA"].astype(str) + df["MUNICIPIO"].astype(str).str.zfill(3)
+        df["PROVINCIA"].astype(str).str.zfill(2) + df["MUNICIPIO"].astype(str).str.zfill(3)
         + df["ESTACION"].astype(str).str.zfill(3))
     long = pd.DataFrame({"estacion": station.to_numpy().repeat(24), "v": vals.ravel()})
     return long.groupby("estacion")["v"].mean()
@@ -96,7 +114,7 @@ def load_stations(stations_csv: Path) -> gpd.GeoDataFrame:
     lat = _find_col(df, "latitud", "lat")
     if not all([code, lon, lat]):
         raise ValueError(f"No reconozco las columnas de estaciones: {list(df.columns)}")
-    df["estacion"] = df[code].astype(str).str.replace(r"\D", "", regex=True)
+    df["estacion"] = df[code].astype(str).str.split(".").str[0].str.replace(r"\D", "", regex=True)
     # El código corto (p. ej. 4) se convierte al largo 28079004
     df["estacion"] = df["estacion"].apply(lambda s: s if len(s) >= 8 else f"28079{int(s):03d}")
     pts = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df[lon].map(parse_coord), df[lat].map(parse_coord)),
@@ -117,15 +135,27 @@ def idw(targets: gpd.GeoSeries, stations: gpd.GeoDataFrame, values: pd.Series,
 
 
 def aire(barrios: gpd.GeoDataFrame, raw: Path) -> tuple[pd.Series, pd.Series]:
-    hourly = next((raw / "aire_horario").glob("*.csv"), None)
-    stations = next((raw / "aire_estaciones").glob("*.csv"), None)
-    if not hourly or not stations:
-        s = _nan(barrios, "Aire: faltan los ficheros de datos horarios o de estaciones")
+    """NO₂ medio de los últimos 12 meses, interpolado entre las estaciones del
+    Ayuntamiento (aire_*) y de la Red de la Comunidad (aire_cam_*)."""
+    means, stations = [], []
+    for horario, estaciones in (("aire_horario", "aire_estaciones"), ("aire_cam_horario", "aire_cam_estaciones")):
+        hourly = sorted((raw / horario).glob("*.csv"))
+        st_csv = next((raw / estaciones).glob("*.csv"), None)
+        if not hourly or not st_csv:
+            print(f"  ! Aire: faltan {horario} o {estaciones}")
+            continue
+        m = no2_annual_by_station(hourly)
+        means.append(m)
+        stations.append(load_stations(st_csv)[["estacion", "geometry"]])
+        print(f"  · {horario}: NO₂ de {m.notna().sum()} estaciones")
+    if not means:
+        s = _nan(barrios, "Aire: no hay datos de ninguna red")
         return s, s.copy()
-    means = no2_annual_by_station(hourly)
-    st = load_stations(stations)
-    centroids = barrios.geometry.representative_point()
-    val, dist = idw(centroids, st, means)
+    st = pd.concat(stations, ignore_index=True).drop_duplicates("estacion")
+    st = gpd.GeoDataFrame(st, geometry="geometry", crs=CRS_M)
+    means = pd.concat(means)
+    means = means[~means.index.duplicated()]
+    val, dist = idw(_punto(barrios), st, means)
     idx = barrios["barrio_id"]
     return pd.Series(val, index=idx), pd.Series(dist, index=idx)
 
@@ -135,6 +165,68 @@ def aire(barrios: gpd.GeoDataFrame, raw: Path) -> tuple[pd.Series, pd.Series]:
 # ---------------------------------------------------------------------------
 
 def ruido(barrios: gpd.GeoDataFrame, raw: Path, umbral: float = 65.0) -> pd.Series:
+    """% del suelo residencial (o de la zona) con Lden ≥ 65 dB.
+
+    En la capital se usa el ráster del Mapa Estratégico de Ruido 2021 del
+    Ayuntamiento. En el resto de municipios, los mapas estratégicos que publica
+    el MITECO (aglomeraciones, grandes carreteras, ferrocarriles y aeropuertos):
+    fuera de ellos solo se cartografía el ruido de esas grandes fuentes.
+    """
+    zonas_geo = barrios
+    if "residencial" in barrios.columns:
+        zonas_geo = barrios.set_geometry(gpd.GeoSeries(barrios["residencial"].to_numpy(), index=barrios.index,
+                                                       crs=barrios.crs))
+    capital = (barrios["cumun"] == "28079").to_numpy() if "cumun" in barrios.columns else np.ones(len(barrios), bool)
+    out = pd.Series(np.nan, index=barrios["barrio_id"].to_numpy())
+    if capital.any():
+        out.loc[barrios["barrio_id"].to_numpy()[capital]] = _ruido_raster(zonas_geo[capital], raw, umbral).to_numpy()
+    if (~capital).any():
+        out.loc[barrios["barrio_id"].to_numpy()[~capital]] = _ruido_mer_mitecco(zonas_geo[~capital], raw, umbral).to_numpy()
+    return out
+
+
+def _db_inferior(v) -> float:
+    """'65-70', '>75', '65 - 69', 70 → límite inferior del rango en dB."""
+    m = re.search(r"(\d+(?:[.,]\d+)?)", str(v))
+    return float(m.group(1).replace(",", ".")) if m else np.nan
+
+
+def _ruido_mer_mitecco(zones: gpd.GeoDataFrame, raw: Path, umbral: float) -> pd.Series:
+    shps = sorted(p for d in raw.glob("ruido_mer_*") for p in d.rglob("*.shp"))
+    if not shps:
+        return _nan(zones, "Ruido: faltan los mapas estratégicos del MITECO (ruido_mer_*)")
+    bbox = tuple(zones.total_bounds)
+    capas = []
+    for shp in shps:
+        try:
+            g = gpd.read_file(shp, bbox=tuple(gpd.GeoSeries.from_xy([bbox[0], bbox[2]], [bbox[1], bbox[3]], crs=CRS_M)
+                              .to_crs(gpd.read_file(shp, rows=1).crs).total_bounds))
+        except Exception as exc:
+            print(f"  ! {shp.name}: {exc}")
+            continue
+        if g.empty:
+            continue
+        cand = [c for c in g.columns if c != "geometry" and re.search(r"db|rango|range|gridcode|nivel|isof|lden|valor|class",
+                                                                       c, re.I)]
+        col = next((c for c in cand if g[c].map(_db_inferior).between(30, 90).mean() > 0.8), None)
+        if col is None:
+            print(f"  ! {shp.parent.name}/{shp.name}: no encuentro la columna de dB en {list(g.columns)}")
+            continue
+        g = g[g[col].map(_db_inferior) >= umbral].to_crs(CRS_M)
+        print(f"  · {shp.parent.name}/{shp.name}: {len(g)} polígonos ≥ {umbral:.0f} dB (columna {col})")
+        if len(g):
+            capas.append(g[["geometry"]])
+    if not capas:
+        return _nan(zones, "Ruido: ningún mapa del MITECO utilizable")
+    ruidoso = gpd.GeoDataFrame(geometry=[pd.concat(capas).buffer(0).union_all()], crs=CRS_M)
+    z = zones[["barrio_id", "geometry"]].copy()
+    inter = gpd.overlay(z, ruidoso, how="intersection", keep_geom_type=True)
+    area = inter.set_index("barrio_id").area.groupby(level=0).sum().reindex(z["barrio_id"]).fillna(0)
+    # Fuera de los mapas no hay grandes fuentes de ruido: cuenta como 0 %
+    return (area / z.set_index("barrio_id").area * 100).clip(0, 100)
+
+
+def _ruido_raster(barrios: gpd.GeoDataFrame, raw: Path, umbral: float) -> pd.Series:
     from rasterstats import zonal_stats
     import rasterio
 
@@ -161,7 +253,7 @@ def ruido(barrios: gpd.GeoDataFrame, raw: Path, umbral: float = 65.0) -> pd.Seri
 
 
 # ---------------------------------------------------------------------------
-# Transporte: salidas por hora en hora punta (7-9 h) de paradas cercanas, por km²
+# Transporte: salidas por hora en hora punta (7-9 h) de las paradas a pie de casa
 # ---------------------------------------------------------------------------
 
 BUFFER_BUS = 500   # m
@@ -324,14 +416,16 @@ def transporte(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
                                                             deps["stop_lat"].astype(float)),
                            crs="EPSG:4326").to_crs(CRS_M)
     rail = pts["route_type"].astype(int).isin([0, 1, 2, 5, 7, 12]) | (pts["route_type"].astype(int) // 100).isin([1, 4, 9])
+    # Salidas por hora en las paradas a pie desde donde vive la gente de cada sección
     result = pd.Series(0.0, index=barrios["barrio_id"])
+    punto = gpd.GeoDataFrame({"barrio_id": barrios["barrio_id"].to_numpy()},
+                             geometry=_punto(barrios).to_numpy(), crs=CRS_M)
     for subset, buf in ((pts[~rail], BUFFER_BUS), (pts[rail], BUFFER_RAIL)):
-        zones = barrios[["barrio_id", "geometry"]].copy()
+        zones = punto.copy()
         zones["geometry"] = zones.buffer(buf)
         j = gpd.sjoin(subset[["salidas_hora", "geometry"]], zones, predicate="within")
         result = result.add(j.groupby("barrio_id")["salidas_hora"].sum(), fill_value=0)
-    area_km2 = barrios.set_index("barrio_id").area / 1e6
-    return (result / area_km2).round(1)
+    return result.round(1)
 
 
 # ---------------------------------------------------------------------------
@@ -353,14 +447,18 @@ def verde(barrios: gpd.GeoDataFrame, raw: Path, buffer_m: int = 300) -> pd.Serie
 
 
 # ---------------------------------------------------------------------------
-# Servicios: media de 5 categorías por 1.000 habitantes (normalizadas por separado)
+# Servicios: 5 categorías a menos de 1 km (cada una se normaliza por separado)
 # ---------------------------------------------------------------------------
 
 SERVICIOS = ["supermercados", "farmacias", "centros_salud", "colegios", "mercados"]
+RADIO_SERVICIOS = 1000  # m, unos 12-15 minutos andando
 
 
 def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFrame:
-    pop = barrios.set_index("barrio_id")["poblacion"]
+    """Número de servicios de cada categoría a menos de 1 km de donde vive la gente."""
+    idx = barrios["barrio_id"]
+    zonas = gpd.GeoDataFrame({"barrio_id": idx.to_numpy()}, geometry=_punto(barrios).buffer(RADIO_SERVICIOS).to_numpy(),
+                             crs=CRS_M)
     out = {}
     for cat in SERVICIOS:
         path = raw / "osm" / f"{cat}.geojson"
@@ -368,13 +466,13 @@ def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFram
             print(f"  ! Servicios: falta {path.name}")
             continue
         pts = gpd.read_file(path).to_crs(CRS_M)
-        j = gpd.sjoin(pts, barrios[["barrio_id", "geometry"]], predicate="within")
-        n = j.groupby("barrio_id").size().reindex(pop.index).fillna(0)
+        j = gpd.sjoin(pts, zonas, predicate="within")
+        n = j.groupby("barrio_id").size().reindex(idx).fillna(0)
         if n.sum() == 0:
             print(f"  ! Servicios: {cat} no tiene ningún elemento; se omite")
             continue
-        out[cat] = (n / pop * 1000).round(2)
-    return pd.DataFrame(out)
+        out[cat] = n.astype(float)
+    return pd.DataFrame(out, index=idx)
 
 
 # ---------------------------------------------------------------------------
@@ -382,27 +480,25 @@ def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFram
 # ---------------------------------------------------------------------------
 
 def alquiler(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
-    """Mediana del alquiler (€/m²·mes) por barrio a partir del SERPAVI por sección censal.
+    """Mediana del alquiler (€/m²·mes) del SERPAVI en cada sección censal.
 
-    Lee los ficheros que genera pipeline/prepare_serpavi.py en data/external/:
-    - serpavi_madrid_secciones.csv (`cusec`, `mediana_eur_m2`, `n_viviendas`)
-    - secciones_madrid.geojson (`cusec` + geometría)
-
-    Cada sección se asigna al barrio que contiene su punto interior, y el valor
-    del barrio es la media de las medianas de sus secciones ponderada por el
-    número de viviendas en alquiler.
+    Lee data/external/serpavi_cm_secciones.csv (pipeline/prepare_serpavi.py). Una
+    sección sin dato (pocos contratos) toma el valor de su municipio
+    (serpavi_cm_municipios.csv), si lo hay.
     """
     external = raw.parent / "external"
-    tabla = external / "serpavi_madrid_secciones.csv"
-    geom = external / "secciones_madrid.geojson"
-    if not tabla.exists() or not geom.exists():
-        return _nan(barrios, "Alquiler: faltan los ficheros de data/external (ejecuta pipeline/prepare_serpavi.py)")
-    df = pd.read_csv(tabla, dtype={"cusec": str}).dropna(subset=["mediana_eur_m2"])
-    secc = gpd.read_file(geom)[["cusec", "geometry"]].to_crs(CRS_M)
-    secc["geometry"] = secc.representative_point()
-    j = gpd.sjoin(secc.merge(df, on="cusec"), barrios[["barrio_id", "geometry"]], predicate="within")
-    j["peso"] = j["n_viviendas"].fillna(1).clip(lower=1)
-    print(f"  · {len(j)} secciones asignadas a {j['barrio_id'].nunique()} barrios (año {int(df['anio'].max())})")
-    val = j.groupby("barrio_id").apply(lambda x: np.average(x["mediana_eur_m2"], weights=x["peso"]),
-                                       include_groups=False)
-    return val.reindex(barrios["barrio_id"]).round(2)
+    tabla = external / "serpavi_cm_secciones.csv"
+    if not tabla.exists():
+        return _nan(barrios, "Alquiler: falta data/external/serpavi_cm_secciones.csv (ejecuta pipeline/prepare_serpavi.py)")
+    df = pd.read_csv(tabla, dtype={"cusec": str})
+    df["cusec"] = df["cusec"].str.zfill(10)
+    val = df.set_index("cusec")["mediana_eur_m2"].reindex(barrios["barrio_id"])
+    mun_path = external / "serpavi_cm_municipios.csv"
+    if mun_path.exists():
+        mun = pd.read_csv(mun_path, dtype={"cumun": str}).set_index("cumun")["mediana_eur_m2"]
+        cumun = pd.Series(barrios["barrio_id"].str[:5].to_numpy(), index=barrios["barrio_id"].to_numpy())
+        antes = val.isna().sum()
+        val = val.fillna(cumun.map(mun))
+        print(f"  · {antes - val.isna().sum()} secciones sin dato propio toman el de su municipio")
+    print(f"  · Alquiler (año {int(df['anio'].max())}) en {val.notna().sum()} de {len(val)} secciones")
+    return val.round(2)

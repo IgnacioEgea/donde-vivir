@@ -50,14 +50,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/raw/osm
-          key: osm-${{ github.run_id }}
-          restore-keys: osm-
+          key: osm-cm-${{ github.run_id }}
+          restore-keys: osm-cm-
 
       - name: Descargar OpenStreetMap
         # En un push no hay inputs: se descarga siempre
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
         # Tope propio: si Overpass se cuelga, se sigue con lo que haya en caché
-        timeout-minutes: 40
+        timeout-minutes: 60
         continue-on-error: true
         run: python -u pipeline/osm.py
 

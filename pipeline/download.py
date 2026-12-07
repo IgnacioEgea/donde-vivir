@@ -35,21 +35,30 @@ def load_sources() -> list[dict]:
         return yaml.safe_load(f)["madrid"]
 
 
-def resolve_ckan(src: dict) -> str | None:
-    """Pide a la API de CKAN la URL vigente del recurso (si se configuró)."""
+def resolve_ckan(src: dict) -> list[str]:
+    """Pide a la API de CKAN las URL vigentes (si se configuró).
+
+    Con `recurso` devuelve ese recurso; con `ultimos: N`, los N últimos CSV del
+    paquete por nombre (en la Comunidad de Madrid, uno por año).
+    """
     ckan = src.get("ckan")
     if not ckan:
-        return None
+        return []
     try:
         r = requests.get(ckan["api"], params={"id": ckan["paquete"]},
                          headers=HEADERS, timeout=TIMEOUT)
         r.raise_for_status()
-        for res in r.json()["result"]["resources"]:
+        resources = r.json()["result"]["resources"]
+        if ckan.get("ultimos"):
+            csvs = sorted((res for res in resources if str(res.get("format", "")).upper() == "CSV"),
+                          key=lambda res: str(res.get("name", "")))
+            return [res["url"] for res in csvs[-int(ckan["ultimos"]):]]
+        for res in resources:
             if res.get("id") == ckan["recurso"] or ckan["recurso"] in res.get("url", ""):
-                return res["url"]
+                return [res["url"]]
     except Exception as exc:  # la API puede no estar disponible; usamos la URL fija
         print(f"  · CKAN no disponible ({exc}); uso la URL fija")
-    return None
+    return []
 
 
 def discover_links(page_url: str) -> list[str]:
@@ -127,7 +136,8 @@ def main(only: list[str]) -> int:
             if src.get("descubrir"):
                 entry["enlaces_descubiertos"] = discover_links(src["descubrir"])
                 print(f"  · {len(entry['enlaces_descubiertos'])} enlaces encontrados")
-            url = resolve_ckan(src) or src.get("url")
+            urls = resolve_ckan(src) or ([src["url"]] if src.get("url") else [])
+            url = urls[0] if urls else None
             if not url and src.get("manual") and (ROOT / src["manual"]).exists():
                 entry.update(estado="ok", fichero=src["manual"], nota="fichero preparado a mano")
                 print(f"  ✓ {src['manual']} (preparado a mano)")
@@ -135,10 +145,11 @@ def main(only: list[str]) -> int:
                 entry["estado"] = "sin_url"
                 print("  · sin URL fija todavía (revisar enlaces descubiertos)")
             else:
-                path = download(url, RAW / sid)
-                entry.update(estado="ok", url=url, fichero=str(path.relative_to(ROOT)),
-                             bytes=path.stat().st_size, contenido=unzip(path)[:50])
-                print(f"  ✓ {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
+                for url in urls:
+                    path = download(url, RAW / sid)
+                    entry.update(estado="ok", url=url, fichero=str(path.relative_to(ROOT)),
+                                 bytes=path.stat().st_size, contenido=unzip(path)[:50])
+                    print(f"  ✓ {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
         except Exception as exc:
             entry.update(estado="error", error=str(exc)[:500])
             print(f"  ✗ {exc}")

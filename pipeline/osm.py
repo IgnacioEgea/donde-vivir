@@ -1,10 +1,12 @@
-"""Descarga de OpenStreetMap (Overpass) las zonas verdes y los servicios de Madrid.
+"""Descarga de OpenStreetMap (Overpass) las zonas verdes, los servicios y el suelo
+residencial de la Comunidad de Madrid.
 
 Uso:
     python pipeline/osm.py
 
 Guarda un GeoJSON por categoría en data/raw/osm/:
   - verde.geojson: polígonos (parques, jardines públicos, áreas recreativas)
+  - residencial.geojson: polígonos (landuse=residential)
   - <servicio>.geojson: puntos (centroide de cada elemento)
 
 Una categoría descargada hace menos de OSM_MAX_AGE_DAYS días (7 por defecto) no
@@ -37,7 +39,7 @@ MAX_AGE_DAYS = float(os.environ.get("OSM_MAX_AGE_DAYS", "7"))
 def build_query(filters: list[str], polygons: bool) -> str:
     body = "\n".join(f"  {f}(area.madrid);" for f in filters)
     out = "out geom;" if polygons else "out center;"
-    return f"""[out:json][timeout:180];
+    return f"""[out:json][timeout:600][maxsize:1073741824];
 {CONFIG['area']}->.madrid;
 (
 {body}
@@ -55,7 +57,7 @@ def overpass(query: str, retries: int = 3) -> dict:
     for attempt in range(1, retries + 1):
         for url in MIRRORS:
             try:
-                r = requests.post(url, data={"data": query}, headers=HEADERS, timeout=200)
+                r = requests.post(url, data={"data": query}, headers=HEADERS, timeout=660)
                 if r.status_code in (429, 502, 503, 504):
                     last = f"{r.status_code} en {url}"
                     continue
@@ -134,7 +136,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     errors = 0
     for cat, filters in CONFIG["categorias"].items():
-        polygons = cat == "verde"
+        polygons = cat in ("verde", "residencial")
         path = OUT / f"{cat}.geojson"
         age = fetched_age_days(path)
         if age is not None and age < MAX_AGE_DAYS:

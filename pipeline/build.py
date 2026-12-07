@@ -23,6 +23,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
 import indicators as ind  # noqa: E402
+import secciones as sec  # noqa: E402
 from clusters import tipos_y_parecidos  # noqa: E402
 from normalize import CRITERIOS, normalize  # noqa: E402
 
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 WEB = ROOT / "web" / "data"
-DENSIDAD_MINIMA = 500  # hab/km²; por debajo, el barrio no entra en el top 5
+DENSIDAD_MINIMA = 500  # hab/km² de suelo residencial; por debajo, la zona no entra en el top 5
 
 
 def load_barrios() -> gpd.GeoDataFrame:
@@ -52,87 +53,29 @@ def load_barrios() -> gpd.GeoDataFrame:
     return out
 
 
-def _code_key(s: pd.Series) -> pd.Series:
-    """'011', '11', '11.0' → '11': compara códigos de barrio sin ceros ni decimales."""
-    num = pd.to_numeric(s.astype(str).str.strip().str.replace(",", "."), errors="coerce")
-    return num.map(lambda v: "" if pd.isna(v) else str(int(v)))
-
-
-def _name_key(s: pd.Series) -> pd.Series:
-    return (s.astype(str).str.normalize("NFKD").str.encode("ascii", "ignore").str.decode("ascii")
-            .str.lower().str.replace(r"[^a-z]", "", regex=True))
-
-
-def load_poblacion(barrios: gpd.GeoDataFrame) -> pd.Series:
-    """Población total por barrio del Panel de indicadores (último año disponible).
-
-    Busca, por orden, 'Número habitantes' y, si no hay filas por barrio, la
-    densidad (hab./ha.) multiplicada por la superficie del barrio.
-    """
-    empty = pd.Series(np.nan, index=barrios["barrio_id"])
-    csv = next((RAW / "poblacion").glob("*.csv"), None)
-    if csv is None:
-        print("  ! Población: falta el Panel de indicadores")
-        return empty
-    df = ind.read_csv_any(csv, sep=None, engine="python")
-    ind_col = ind._find_col(df, "indicador_completo")
-    val_col = ind._find_col(df, "valor_indicador")
-    bar_col = ind._find_col(df, "cod_barrio")
-    fecha_col = ind._find_col(df, "fecha_indicador", "año")
-    if not all([ind_col, val_col, bar_col]):
-        print(f"  ! Población: no reconozco las columnas {list(df.columns)[:12]}…")
-        return empty
-    df = df[_code_key(df[bar_col]) != ""]
-    label = df[ind_col].astype(str).str.strip().str.lower()
-    area_ha = pd.Series((barrios.area / 1e4).to_numpy(), index=_code_key(barrios["barrio_id"]).to_numpy())
-    bkeys = _code_key(barrios["barrio_id"])
-
-    for name, factor in (("número habitantes", None), ("población densidad (hab./ha.)", area_ha)):
-        rows = df[label == name]
-        print(f"  · Panel: {len(rows)} filas por barrio de «{name}»")
-        if rows.empty:
-            continue
-        if fecha_col:
-            fechas = pd.to_datetime(rows[fecha_col], dayfirst=True, errors="coerce")
-            rows = rows[fechas == fechas.max()]
-        v = rows[val_col]
-        vals = v if pd.api.types.is_numeric_dtype(v) else pd.to_numeric(
-            v.astype(str).str.replace(".", "", regex=False).str.replace(",", ".", regex=False), errors="coerce")
-        pop = pd.Series(vals.to_numpy(), index=_code_key(rows[bar_col]).to_numpy())
-        pop = pop[~pop.index.duplicated()]
-        found = pd.Series(pop.reindex(bkeys).to_numpy(), index=barrios["barrio_id"].to_numpy())
-        if found.notna().sum() < len(barrios) / 2 and "barrio" in rows.columns:
-            by_name = pd.Series(vals.to_numpy(), index=_name_key(rows["barrio"]).to_numpy())
-            by_name = by_name[~by_name.index.duplicated()]
-            found = pd.Series(by_name.reindex(_name_key(barrios["nombre"])).to_numpy(),
-                              index=barrios["barrio_id"].to_numpy())
-        if factor is not None:
-            found = found * factor.reindex(bkeys).to_numpy()
-        print(f"  · Población encontrada para {found.notna().sum()} de {len(barrios)} barrios "
-              f"(muestra códigos Panel {pop.index[:5].tolist()} · barrios {bkeys[:5].tolist()})")
-        if found.notna().sum() >= len(barrios) / 2:
-            return found.round(0)
-    return empty
-
-
 def main() -> int:
     barrios = load_barrios()
-    barrios["poblacion"] = load_poblacion(barrios).to_numpy()
-    if barrios["poblacion"].isna().all():
-        print("  ! Sin población: verde y servicios se calculan por km² en vez de por habitante")
-        barrios["poblacion"] = barrios.area / 1e6
-    else:
-        # Un barrio suelto sin dato toma la densidad mediana × su superficie
-        dens = (barrios["poblacion"] / barrios.area).median()
-        barrios["poblacion"] = barrios["poblacion"].fillna(barrios.area * dens)
+    secc = sec.load_secciones(RAW.parent / "external")
+    pop = sec.load_poblacion(secc, RAW)
+    res_geom, res_area, punto = sec.residencial(secc, RAW)
+    zona, capa = sec.zonas(secc, barrios)
 
-    empty = pd.Series(np.nan, index=barrios["barrio_id"], dtype=float)
+    # Las secciones son la unidad de cálculo (ver secciones.py)
+    S = gpd.GeoDataFrame({
+        "barrio_id": secc["cusec"].to_numpy(),
+        "cumun": secc["cumun"].to_numpy(),
+        "poblacion": pop.reindex(secc["cusec"]).to_numpy(),
+        "punto": punto.reindex(secc["cusec"]).to_numpy(),
+        "residencial": res_geom.reindex(secc["cusec"]).to_numpy(),
+    }, geometry=secc.geometry.to_numpy(), crs=ind.CRS_M)
+    S = S.set_index(S["barrio_id"].to_numpy())
+    empty = pd.Series(np.nan, index=S["barrio_id"], dtype=float)
 
     def safe(name, fn, fallback):
         """Un indicador que falla no detiene el resto: queda como 'sin datos'."""
         print(f"→ {name}")
         try:
-            return fn(barrios, RAW)
+            return fn(S, RAW)
         except Exception as exc:
             print(f"  ✗ {name}: {type(exc).__name__}: {exc}")
             return fallback
@@ -142,25 +85,42 @@ def main() -> int:
     ruido = safe("Ruido", ind.ruido, empty)
     transporte = safe("Transporte", ind.transporte, empty)
     verde = safe("Verde", ind.verde, empty)
-    serv = safe("Servicios", ind.servicios_por_categoria, pd.DataFrame(index=barrios["barrio_id"]))
+    serv = safe("Servicios", ind.servicios_por_categoria, pd.DataFrame(index=S["barrio_id"]))
 
-    df = barrios.drop(columns="geometry").set_index("barrio_id")
-    df["area_km2"] = (barrios.set_index("barrio_id").area / 1e6).round(3)
-    # Barrios casi sin viviendas (monte, parques, aeropuerto): siguen en el mapa,
-    # pero la web no los recomienda en el top 5
-    df["densidad_hab_km2"] = (df["poblacion"] / df["area_km2"]).round(0)
-    df["baja_densidad"] = df["densidad_hab_km2"] < DENSIDAD_MINIMA
-    print(f"Barrios de baja densidad (< {DENSIDAD_MINIMA} hab/km²): {', '.join(df.loc[df['baja_densidad'], 'nombre'])}")
+    peso = pd.Series(S["poblacion"].to_numpy(), index=S["barrio_id"].to_numpy())
+    ids = S["barrio_id"].to_numpy()
+
+    def agg(v):
+        """Agrega un valor por sección a zonas. Alinea por código de sección si lo trae."""
+        if isinstance(v, pd.Series) and v.index.isin(ids).all() and len(v):
+            v = v.astype(float).reindex(ids)
+        else:
+            v = pd.Series(np.asarray(v, dtype=float), index=ids)
+        return sec.agregar(v.replace([np.inf, -np.inf], np.nan), peso, zona)
+
+    df = capa.drop(columns="geometry").set_index("barrio_id")
+    df["poblacion"] = peso.groupby(zona.reindex(peso.index).to_numpy()).sum().reindex(df.index).fillna(0).round(0)
+    df["area_km2"] = (capa.set_index("barrio_id").area / 1e6).round(3)
+    # Densidad que vive el habitante medio: habitantes por km² de suelo residencial
+    # de su sección (o de la sección entera si no hay suelo residencial cartografiado).
+    # Zonas por debajo del umbral: monte, parques, aeropuerto… no entran en el top 5
+    area_res = res_area.reindex(S["barrio_id"]).fillna(pd.Series(S.area.to_numpy(), index=S["barrio_id"].to_numpy()))
+    dens_s = peso / (area_res / 1e6).replace(0, np.nan)
+    df["densidad_hab_km2"] = agg(dens_s).reindex(df.index).round(0)
+    df["baja_densidad"] = (df["densidad_hab_km2"].fillna(0) < DENSIDAD_MINIMA) | (df["poblacion"] <= 0)
+    print(f"Zonas de baja densidad (< {DENSIDAD_MINIMA} hab/km² residencial): "
+          f"{', '.join(df.loc[df['baja_densidad'], 'nombre']) or 'ninguna'}")
     raw_cols = {"alquiler": alquiler, "aire": aire, "ruido": ruido,
                 "transporte": transporte, "verde": verde}
-    for k, s in raw_cols.items():
-        df[f"{k}_valor"] = s.reindex(df.index).round(2)
-    df["aire_dist_estacion_m"] = aire_dist.reindex(df.index).round(0)
-    for c in serv.columns:
-        df[f"serv_{c}"] = serv[c].reindex(df.index)
-    # Servicios: cada categoría se normaliza por separado y se promedia
-    df["servicios_valor"] = (pd.concat([normalize(serv[c], True) for c in serv.columns], axis=1)
-                             .mean(axis=1).reindex(df.index).round(1) if len(serv.columns) else np.nan)
+    for k, v in raw_cols.items():
+        df[f"{k}_valor"] = agg(v).reindex(df.index).round(2)
+    df["aire_dist_estacion_m"] = agg(aire_dist).reindex(df.index).round(0)
+    serv_z = pd.DataFrame({c: agg(serv[c]).reindex(df.index) for c in serv.columns})
+    for c in serv_z.columns:
+        df[f"serv_{c}"] = serv_z[c].round(2)
+    # Servicios: cada categoría se normaliza por separado entre zonas y se promedia
+    df["servicios_valor"] = (pd.concat([normalize(serv_z[c], True) for c in serv_z.columns], axis=1)
+                             .mean(axis=1).round(1) if len(serv_z.columns) else np.nan)
 
     for crit, higher in CRITERIOS.items():
         df[f"{crit}_norm"] = normalize(df[f"{crit}_valor"], higher).round(1)
@@ -173,8 +133,10 @@ def main() -> int:
     df.to_csv(PROCESSED / "indicadores_barrios.csv")
 
     # GeoJSON ligero para la web: geometría simplificada (~5 m) y 5 decimales
-    web = barrios[["barrio_id", "geometry"]].merge(df.reset_index(), on="barrio_id")
-    web["geometry"] = web.simplify(5, preserve_topology=True)
+    web = capa[["barrio_id", "geometry"]].merge(df.reset_index(), on="barrio_id")
+    # Los municipios son grandes: se simplifican más que los barrios
+    web["geometry"] = [g.simplify(25 if t == "municipio" else 5, preserve_topology=True)
+                       for g, t in zip(web.geometry, web["tipo_zona"])]
     # Punto interior para colocar etiquetas y marcadores (el centroide puede caer fuera)
     pts = web.representative_point().to_crs("EPSG:4326")
     web["label_lon"], web["label_lat"] = pts.x.round(5), pts.y.round(5)

@@ -1,12 +1,14 @@
-# Fuentes de datos de "¿Dónde vivir?" (Madrid)
+# Fuentes de datos de "¿Dónde vivir?" (Comunidad de Madrid)
 #
 # Cada fuente tiene:
 #   id        nombre corto; el fichero se guarda en data/raw/<id>/
 #   criterio  a qué criterio alimenta
 #   url       descarga directa
-#   ckan      (opcional) paquete y recurso de datos.madrid.es; si existe, se
-#             pide la URL vigente a la API de CKAN, porque algunos ficheros
-#             cambian de nombre en cada actualización
+#   ckan      (opcional) paquete y recurso de un portal CKAN (datos.madrid.es,
+#             datos.comunidad.madrid); si existe, se pide la URL vigente a la
+#             API, porque algunos ficheros cambian de nombre en cada
+#             actualización. Con `ultimos: N` se bajan los N últimos CSV del
+#             paquete (p. ej. los dos últimos años)
 #   licencia  licencia de reutilización
 #   verificar true si la URL no se ha podido comprobar todavía
 #   opcional  true si el pipeline puede seguir sin ella
@@ -20,13 +22,13 @@ madrid:
     formato: shp-zip
     licencia: CC BY 4.0 · Ayuntamiento de Madrid
 
-  - id: poblacion
-    criterio: población (para indicadores por habitante)
-    titulo: Panel de indicadores de distritos y barrios
-    ficha: https://datos.gob.es/catalogo/l01280796-panel-de-indicadores-de-distritos-y-barrios-de-madrid-estudio-sociodemografico1
-    url: https://datos.madrid.es/dataset/300087-0-indicadores-distritos/resource/300087-0-indicadores-distritos-csv/download/acumulado.csv
+  - id: poblacion_secciones
+    criterio: población por sección censal (pesos de la media y densidad)
+    titulo: Atlas de distribución de renta de los hogares. Indicadores demográficos (INE)
+    ficha: https://www.ine.es/jaxiT3/Tabla.htm?t=31105
+    url: https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31105.csv
     formato: csv
-    licencia: CC BY 4.0 · Ayuntamiento de Madrid
+    licencia: INE (reutilización libre citando la fuente)
 
   - id: aire_estaciones
     criterio: aire
@@ -48,6 +50,26 @@ madrid:
     formato: csv
     licencia: CC BY 4.0 · Ayuntamiento de Madrid
 
+  - id: aire_cam_estaciones
+    criterio: aire
+    titulo: Red de Calidad del Aire de la Comunidad de Madrid. Estaciones
+    ficha: https://datos.comunidad.madrid/dataset/calidad_aire_estaciones
+    url: https://datos.comunidad.madrid/dataset/4cd076a3-e602-48da-b834-58de39d3125c/resource/c05f6436-783e-4b04-b0d2-47848daea984/download/calidad_aire_estaciones.csv
+    formato: csv
+    licencia: CC BY 4.0 · Comunidad de Madrid
+
+  - id: aire_cam_horario
+    criterio: aire
+    titulo: Red de Calidad del Aire de la Comunidad de Madrid. Datos horarios
+    ficha: https://datos.comunidad.madrid/dataset/calidad_aire_datos_historico
+    ckan:
+      api: https://datos.comunidad.madrid/api/3/action/package_show
+      paquete: calidad_aire_datos_historico
+      ultimos: 2
+    url: null
+    formato: csv
+    licencia: CC BY 4.0 · Comunidad de Madrid
+
   - id: ruido
     criterio: ruido
     titulo: Mapa Estratégico de Ruido 2021 (ráster)
@@ -55,6 +77,44 @@ madrid:
     url: https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/MEDIO_AMBIENTE/INFORMACION_ACUSTICA/Mapa_Estrategico_Ruido_2021/MER2021.zip
     formato: tif-zip
     licencia: CC BY 4.0 · Ayuntamiento de Madrid
+
+  # Ruido fuera de la capital: Mapas Estratégicos de Ruido del MITECO (Lden),
+  # ámbito nacional; el pipeline recorta la Comunidad de Madrid.
+  - id: ruido_mer_aglomeraciones
+    criterio: ruido
+    titulo: Mapas Estratégicos de Ruido. Aglomeraciones (Lden, MITECO)
+    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
+    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aglomeraciones_lden.zip
+    formato: shp-zip
+    licencia: MITECO (reutilización libre citando la fuente)
+    opcional: true
+
+  - id: ruido_mer_carreteras
+    criterio: ruido
+    titulo: Mapas Estratégicos de Ruido. Grandes carreteras (Lden, MITECO)
+    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
+    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-carreteras_lden.zip
+    formato: shp-zip
+    licencia: MITECO (reutilización libre citando la fuente)
+    opcional: true
+
+  - id: ruido_mer_ferrocarril
+    criterio: ruido
+    titulo: Mapas Estratégicos de Ruido. Grandes ejes ferroviarios (Lden, MITECO)
+    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
+    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-lineas_ferroviarias_lden.zip
+    formato: shp-zip
+    licencia: MITECO (reutilización libre citando la fuente)
+    opcional: true
+
+  - id: ruido_mer_aeropuertos
+    criterio: ruido
+    titulo: Mapas Estratégicos de Ruido. Grandes aeropuertos (Lden, MITECO)
+    ficha: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html
+    url: https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=mer-aeropuertos_lden.zip
+    formato: shp-zip
+    licencia: MITECO (reutilización libre citando la fuente)
+    opcional: true
 
   - id: gtfs_emt
     criterio: transporte
@@ -96,25 +156,43 @@ madrid:
     verificar: true
     opcional: true
 
+  - id: gtfs_metro_ligero
+    criterio: transporte
+    titulo: CRTM. GTFS Red de Metro Ligero
+    ficha: https://datos.crtm.es/datasets/aaed26cc0ff64b0c947ac0bc3e033196
+    url: https://www.arcgis.com/sharing/rest/content/items/aaed26cc0ff64b0c947ac0bc3e033196/data
+    formato: gtfs
+    licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
+    opcional: true
+
+  - id: gtfs_urbanos
+    criterio: transporte
+    titulo: CRTM. GTFS Red de Autobuses Urbanos (otros municipios)
+    ficha: https://datos.crtm.es/datasets/357e63c2904f43aeb5d8a267a64346d8
+    url: https://www.arcgis.com/sharing/rest/content/items/357e63c2904f43aeb5d8a267a64346d8/data
+    formato: gtfs
+    licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
+    opcional: true
+
   # Alquiler: la web del Ministerio rechaza descargas automáticas (403). Los
-  # ficheros se bajan a mano y pipeline/prepare_serpavi.py extrae Madrid a
+  # ficheros se bajan a mano y pipeline/prepare_serpavi.py extrae la Comunidad a
   # data/external/ (versionado). Por eso estas dos fuentes son "manuales".
   - id: alquiler_serpavi
     criterio: alquiler
     titulo: Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI), 2011-2024
     ficha: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
     url: null
-    manual: data/external/serpavi_madrid_secciones.csv
+    manual: data/external/serpavi_cm_secciones.csv
     formato: xlsx
     licencia: Ministerio de Vivienda y Agenda Urbana (condiciones de reutilización por confirmar)
     opcional: true
 
   - id: secciones_censales
-    criterio: alquiler (geometría para pasar de sección a barrio)
+    criterio: geometría de cálculo (secciones censales) y municipios
     titulo: Secciones censales 2021 (capa del visor del SERPAVI, INE)
     ficha: https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi
     url: null
-    manual: data/external/secciones_madrid.geojson
+    manual: data/external/secciones_cm.geojson
     formato: shp-zip
     licencia: CC BY 4.0 · INE
     opcional: true
@@ -123,8 +201,8 @@ madrid:
 osm:
   overpass: https://overpass-api.de/api/interpreter
   licencia: ODbL · © colaboradores de OpenStreetMap
-  # Término municipal de Madrid
-  area: 'area["name"="Madrid"]["boundary"="administrative"]["admin_level"="8"]'
+  # Comunidad de Madrid
+  area: 'area["ISO3166-2"="ES-MD"]["boundary"="administrative"]'
   categorias:
     verde:
       - 'nwr["leisure"="park"]'
@@ -142,3 +220,6 @@ osm:
       - 'nwr["amenity"="school"]'
     mercados:
       - 'nwr["amenity"="marketplace"]'
+    # Suelo residencial: dónde vive la gente dentro de cada sección censal
+    residencial:
+      - 'wr["landuse"="residential"]'
