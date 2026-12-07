@@ -702,7 +702,7 @@ function renderAll() {
   $("#about-link").href = `sobre.html${state.lang === "en" ? "?lang=en" : ""}`;
   $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
   $("#demo-banner").textContent = state.t.demoBanner;
-  document.title = `${state.t.title} · Madrid`;
+  document.title = `${state.t.title} · ${state.t.city}`;
   map?.getCanvas().setAttribute("aria-label", state.t.mapLabel);
   renderProfiles(); renderWeights(); renderViews(); update();
 }

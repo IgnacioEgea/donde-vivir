@@ -1,10 +1,10 @@
 # ¿Dónde vivir?
 
-Mapa interactivo que puntúa los **131 barrios de Madrid** según lo que le importa a cada persona: precio del alquiler, calidad del aire, transporte público, ruido, zonas verdes y servicios. Mueves la importancia de cada criterio y el mapa se recolorea al momento, con un top 5, una ficha por barrio y un comparador.
+Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipios de la Comunidad de Madrid** según lo que le importa a cada persona: precio del alquiler, calidad del aire, transporte público, ruido, zonas verdes y servicios. Mueves la importancia de cada criterio y el mapa se recolorea al momento, con un top 5, una ficha por zona y un comparador.
 
 **[Ver la web → donde-vivir.vercel.app](https://donde-vivir.vercel.app)**
 
-![Mapa de Madrid coloreado según el encaje de cada barrio, con el panel de preferencias y el top 5](docs/capturas/mapa.png)
+![Mapa de Madrid coloreado según el encaje de cada barrio (capturas de la versión de la capital), con el panel de preferencias y el top 5](docs/capturas/mapa.png)
 
 | Ficha y comparador | Modo oscuro, en inglés | Móvil |
 |---|---|---|
@@ -35,18 +35,19 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
                                            │         └──► data/processed/indicadores_barrios.csv ──► notebooks/
 ```
 
-- **Datos estáticos precalculados.** Python une todas las fuentes por barrio una sola vez; la web es estática (sin servidor) y calcula la puntuación en el navegador.
+- **Por secciones censales.** Cada indicador se calcula en las 4.417 secciones censales de la Comunidad y se agrega a cada barrio o municipio con una media ponderada por población (INE), para que describa dónde vive la gente y no el término entero.
+- **Datos estáticos precalculados.** Python une todas las fuentes una sola vez; la web es estática (sin servidor) y calcula la puntuación en el navegador.
 - **Un indicador por criterio**, llevado a una escala de 0 a 100 (100 = mejor) tras recortar los valores extremos a los percentiles 5 y 95.
 - **Puntuación** = media ponderada con la importancia que elige cada persona (0 a 3). La misma fórmula está en `pipeline/normalize.py` y en `web/app.js`.
 
 | Criterio | Indicador | Fuente |
 |---|---|---|
-| Alquiler | Mediana €/m² al mes (2024), de sección censal a barrio | SERPAVI (Ministerio de Vivienda) |
-| Aire | Media anual de NO₂ interpolada (IDW) entre estaciones | Ayuntamiento de Madrid |
-| Transporte | Salidas por hora en hora punta de paradas a < 500 m (bus) o < 800 m (metro, cercanías), por km² | GTFS del CRTM y EMT |
-| Ruido | % de superficie con Lden ≥ 65 dB | Mapa Estratégico de Ruido 2021 |
-| Zonas verdes | m² de parque por habitante (dentro o a < 300 m) | OpenStreetMap + padrón |
-| Servicios | Supermercados, farmacias, centros de salud, colegios y mercados por 1.000 hab. | OpenStreetMap + padrón |
+| Alquiler | Mediana €/m² al mes (2024) por sección censal | SERPAVI (Ministerio de Vivienda) |
+| Aire | Media anual de NO₂ interpolada (IDW) entre estaciones | Ayuntamiento de Madrid y Red de la Comunidad |
+| Transporte | Salidas por hora en hora punta de paradas a < 500 m (bus) o < 800 m (metro, metro ligero, cercanías) del suelo residencial | GTFS del CRTM y EMT |
+| Ruido | % de suelo residencial con Lden ≥ 65 dB | MER 2021 del Ayuntamiento; fuera de la capital, MER del MITECO (paso manual) |
+| Zonas verdes | m² de parque por habitante (dentro o a < 300 m) | OpenStreetMap + INE |
+| Servicios | Supermercados, farmacias, centros de salud, colegios y mercados a < 1 km de casa | OpenStreetMap |
 
 URLs, formatos y licencias de cada fuente: [`pipeline/sources.yaml`](pipeline/sources.yaml).
 
@@ -77,7 +78,7 @@ Si no existe `web/data/barrios.geojson`, la web carga `barrios-demo.geojson` (da
 ```bash
 pip install -r pipeline/requirements.txt
 python pipeline/download.py   # fuentes oficiales → data/raw/
-python pipeline/osm.py        # OpenStreetMap → data/raw/osm/
+python pipeline/osm.py        # OpenStreetMap (extracto de Geofabrik + osmium-tool) → data/raw/osm/
 python pipeline/build.py      # indicadores → web/data/ y data/processed/
 python -m pytest -q tests
 ```
@@ -92,7 +93,17 @@ La web del Ministerio rechaza las descargas automáticas. Para actualizar el alq
 python pipeline/prepare_serpavi.py "ruta/al/bd_SERPAVI.xlsx" "ruta/a/SECC_CE_INE.zip"
 ```
 
-Genera `data/external/serpavi_madrid_secciones.csv` y `data/external/secciones_madrid.geojson` (versionados, ~1,5 MB). Datos actuales: año 2024, 2.428 secciones de Madrid con dato.
+Genera `data/external/serpavi_cm_secciones.csv`, `serpavi_cm_municipios.csv` y `secciones_cm.geojson` (versionados, ~4 MB). Datos actuales: año 2024, 4.360 secciones de la Comunidad con dato.
+
+### Ruido fuera de la capital: paso manual
+
+La web del MITECO pide resolver un reto anti-robots para descargar los mapas estratégicos de ruido. Baja de la [página de los MER](https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html) los cuatro shapefiles Lden (aglomeraciones, carreteras, líneas ferroviarias y aeropuertos) a una carpeta y ejecuta:
+
+```bash
+python pipeline/prepare_ruido_mer.py ruta/a/la/carpeta
+```
+
+Genera `data/external/ruido_mer_cm.geojson` con las zonas de 65 dB o más recortadas a la Comunidad.
 
 ## Publicación
 
@@ -101,4 +112,4 @@ Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: e
 ## Licencias y atribución
 
 - Código: MIT.
-- Datos: © Ayuntamiento de Madrid (CC BY 4.0), Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT Madrid, © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.
+- Datos: © Ayuntamiento de Madrid (CC BY 4.0), © Comunidad de Madrid (CC BY 4.0), INE, MITECO, Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT Madrid, © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.
