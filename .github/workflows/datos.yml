@@ -39,10 +39,24 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r pipeline/requirements.txt
 
+      - name: Recuperar la población del INE de la ejecución anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw/poblacion_secciones
+          key: ine-poblacion-${{ github.run_id }}
+          restore-keys: ine-poblacion-
+
       - name: Descargar fuentes oficiales
         # Sigue aunque falle alguna fuente: el informe dice cuáles faltan
         continue-on-error: true
         run: python pipeline/download.py ${{ inputs.fuentes }}
+
+      - name: Guardar la población del INE para la próxima ejecución
+        if: always() && hashFiles('data/raw/poblacion_secciones/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw/poblacion_secciones
+          key: ine-poblacion-${{ github.run_id }}
 
       # Overpass falla a ratos: se guarda la última descarga buena de cada
       # categoría y, si una consulta falla, se reutiliza la anterior

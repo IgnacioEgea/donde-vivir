@@ -129,9 +129,11 @@ def _download_once(url: str, dest_dir: Path, verify: bool | str = True, referer:
         r.raise_for_status()
         name = filename_from(r, url)
         path = dest_dir / name
-        with open(path, "wb") as f:
+        parcial = path.with_name(path.name + ".part")  # no pisa la copia anterior si se corta
+        with open(parcial, "wb") as f:
             for chunk in r.iter_content(chunk_size=1 << 20):
                 f.write(chunk)
+        parcial.replace(path)
     if zipfile.is_zipfile(path) and not path.suffix == ".zip":
         path = path.rename(path.with_suffix(".zip"))
     return path
@@ -247,8 +249,14 @@ def main(only: list[str]) -> int:
                                  bytes=path.stat().st_size, contenido=unzip(path)[:50])
                     print(f"  ✓ {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
         except Exception as exc:
-            entry.update(estado="error", error=str(exc)[:500])
-            print(f"  ✗ {exc}")
+            anteriores = sorted(p for p in (RAW / sid).glob("*") if p.is_file() and p.suffix != ".part") if (RAW / sid).is_dir() else []
+            if anteriores:  # copia de una ejecución anterior (caché de Actions)
+                entry.update(estado="ok", fichero=str(anteriores[0].relative_to(ROOT)),
+                             nota=f"copia anterior: la descarga falló ({str(exc)[:200]})")
+                print(f"  ✗ {exc}\n  ✓ uso la copia anterior {anteriores[0].name}")
+            else:
+                entry.update(estado="error", error=str(exc)[:500])
+                print(f"  ✗ {exc}")
         if entry.get("estado") != "ok" and not src.get("opcional"):
             failed_required.append(sid)
         manifest["fuentes"][sid] = entry
