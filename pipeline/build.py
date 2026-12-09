@@ -32,9 +32,8 @@ RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 WEB = ROOT / "web" / "data"
 COBERTURA_MINIMA = 0.5  # fracción de zonas con dato por criterio para publicar
-# Temporal: el ruido fuera de la capital depende de los mapas del MITECO, que no
-# se pueden descargar automáticamente; sin ellos solo hay dato en los 131 barrios
-COBERTURA_MINIMA_CRITERIO = {"ruido": 0.4}
+# Umbral propio por criterio, si alguno lo necesita algún día
+COBERTURA_MINIMA_CRITERIO: dict[str, float] = {}
 DENSIDAD_MINIMA = 500  # hab/km² de suelo residencial; por debajo, la zona no entra en el top 5
 
 
