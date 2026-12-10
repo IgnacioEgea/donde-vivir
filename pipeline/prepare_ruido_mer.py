@@ -17,6 +17,8 @@ y muchas están cortadas en tramos que no se tocan, así que no se pueden cerrar
 polígonos. En su lugar se clasifica una rejilla de 25 m: un punto está a 65 dB o
 más si la isófona más cercana y la primera que se encuentra en dirección contraria
 son ambas de 65 dB o más (es decir, si el punto queda entre dos líneas de ≥ 65).
+Si las dos son de 65 justas, el punto puede estar en un valle (60-65) o en una
+cresta: decide lo que hay al otro lado de la más cercana (si es más alto, valle).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio.features as rf
+from scipy import ndimage
 import shapely
 from affine import Affine
 
@@ -78,15 +81,20 @@ def _trocear(lines: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return tramos, origen
 
 
-def _rellenar_huecos(zona, tree, tramos):
-    """Un hueco que no cruza ninguna isófona tiene el mismo nivel que su borde (≥ 65):
-    son celdas a más de CERCA de cualquier línea, en mitad de una zona ruidosa."""
-    salida = []
-    for p in shapely.get_parts(zona):
-        huecos = [h for h in p.interiors
-                  if len(tree.query(shapely.Polygon(h), predicate="intersects"))]
-        salida.append(shapely.Polygon(p.exterior, huecos))
-    return shapely.union_all(salida)
+def _primer_nivel(xy, u, tree, tramos, L, excluir):
+    """Nivel de la primera isófona que corta un rayo de RAYO m desde xy en dirección u
+    (sin contar el tramo `excluir`); NaN si no corta ninguna."""
+    rayos = shapely.linestrings(np.stack([xy, xy + u * RAYO], axis=1))
+    a, b = tree.query(rayos, predicate="intersects")
+    ok = b != excluir[a]
+    a, b = a[ok], b[ok]
+    d = shapely.distance(shapely.points(xy[a]), tramos[b])
+    order = np.lexsort((d, a))
+    a, b = a[order], b[order]
+    primero = np.r_[True, a[1:] != a[:-1]] if len(a) else np.array([], bool)
+    out = np.full(len(xy), np.nan)
+    out[a[primero]] = L[b[primero]]
+    return out
 
 
 def zonas_65(g: gpd.GeoDataFrame, col: str, region: gpd.GeoDataFrame, nombre: str):
@@ -111,39 +119,43 @@ def zonas_65(g: gpd.GeoDataFrame, col: str, region: gpd.GeoDataFrame, nombre: st
                         out_shape=(H, W), transform=tr, fill=0, dtype="uint8").astype(bool)
     capital = region[region["cumun"] == CAPITAL].union_all()
     resto = region[region["cumun"] != CAPITAL].union_all()
-    mask &= rf.rasterize([(resto, 1)], out_shape=(H, W), transform=tr, fill=0, dtype="uint8").astype(bool)
+    resto_r = rf.rasterize([(resto, 1)], out_shape=(H, W), transform=tr, fill=0, dtype="uint8").astype(bool)
+    mask &= resto_r
     rows, cols = np.nonzero(mask)
     xs, ys = x0 + (cols + 0.5) * CELDA, y0 - (rows + 0.5) * CELDA
     pts = shapely.points(xs, ys)
 
-    # Isófona más cercana
+    # Isófona más cercana (nivel l1) y primera en dirección contraria (l2)
     (pi, li) = tree.query_nearest(pts, all_matches=False)
     l1 = L[li]
+    xy = np.c_[xs[pi], ys[pi]]
     cerca = shapely.get_coordinates(shapely.shortest_line(pts[pi], tramos[li]))[1::2]
-    u = np.c_[xs[pi] - cerca[:, 0], ys[pi] - cerca[:, 1]]
+    u = xy - cerca
     norma = np.hypot(u[:, 0], u[:, 1])
     norma[norma == 0] = 1
     u /= norma[:, None]
-    # Primera isófona (de otra línea) en dirección contraria
-    rayos = shapely.linestrings(np.stack([np.c_[xs[pi], ys[pi]],
-                                          np.c_[xs[pi] + u[:, 0] * RAYO, ys[pi] + u[:, 1] * RAYO]], axis=1))
-    a, b = tree.query(rayos, predicate="intersects")
-    ok = origen[b] != origen[li[a]]
-    a, b = a[ok], b[ok]
-    d = shapely.distance(pts[pi[a]], tramos[b])
-    order = np.lexsort((d, a))
-    a, b = a[order], b[order]
-    primero = np.r_[True, a[1:] != a[:-1]] if len(a) else np.array([], bool)
-    l2 = l1.copy()  # sin nada enfrente: se queda con su propio nivel
-    l2[a[primero]] = L[b[primero]]
-    dentro = (l1 >= UMBRAL) & (l2 >= UMBRAL)
+    l2 = _primer_nivel(xy, u, tree, tramos, L, excluir=li)
+    dentro = (l1 >= UMBRAL) & ((l2 >= UMBRAL) | np.isnan(l2))
+    # Entre dos isófonas de 65 (o una sola) el punto puede estar en un valle (60-65)
+    # o en una cresta (≥ 65): se mira qué hay al otro lado de la más cercana.
+    duda = (l1 == UMBRAL) & ((l2 == UMBRAL) | np.isnan(l2))
+    if duda.any():
+        l0 = _primer_nivel(cerca[duda] - u[duda] * 1.0, -u[duda], tree, tramos, L, excluir=li[duda])
+        dentro[duda] = np.isnan(l0) | (l0 < UMBRAL)
 
     raster = np.zeros((H, W), "uint8")
     raster[rows[pi[dentro]], cols[pi[dentro]]] = 1
+    # Huecos sin ninguna celda clasificada (a más de CERCA de cualquier línea, en
+    # mitad de una zona ruidosa): tienen el nivel de su borde, se rellenan
+    huecos, n = ndimage.label(raster == 0)
+    borde = np.unique(np.r_[huecos[0], huecos[-1], huecos[:, 0], huecos[:, -1]])
+    con_dato = np.unique(huecos[mask & (raster == 0)])
+    rellenar = np.setdiff1d(np.arange(1, n + 1), np.union1d(borde, con_dato))
+    raster[np.isin(huecos, rellenar) & ~mask & resto_r] = 1
     polys = [shapely.geometry.shape(s) for s, v in rf.shapes(raster, mask=raster == 1, transform=tr) if v == 1]
     if not polys:
         return None
-    zona = _rellenar_huecos(shapely.union_all(polys), tree, tramos).difference(capital)
+    zona = shapely.union_all(polys).difference(capital)
     print(f"  · {nombre}: {len(tramos):,} tramos, {len(pts):,} puntos, "
           f"{shapely.area(zona) / 1e6:.1f} km² ≥ {UMBRAL} dB ({time.time() - t:.0f} s)", flush=True)
     return zona
