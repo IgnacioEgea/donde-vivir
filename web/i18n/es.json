@@ -104,7 +104,7 @@
       "alquiler": ["Mediana del alquiler en €/m² al mes, por sección censal (o del municipio si la sección no tiene dato), agregada con la población", "SERPAVI 2024, Ministerio de Vivienda", "Más bajo"],
       "aire": ["Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)", "Calidad del aire, datos horarios del Ayuntamiento de Madrid y de la Red de la Comunidad de Madrid", "Más bajo"],
       "transporte": ["Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro, metro ligero y cercanías) de donde vive la gente de cada sección", "GTFS de EMT y CRTM", "Más alto"],
-      "ruido": ["Porcentaje del suelo residencial con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021 del Ayuntamiento; fuera de la capital, mapas estratégicos del MITECO", "Más bajo"],
+      "ruido": ["Porcentaje del suelo residencial con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021 del Ayuntamiento; fuera de la capital, mapas estratégicos del MITECO de carreteras, ferrocarriles y aeropuertos", "Más bajo"],
       "verde": ["m² de zona verde por habitante, contando parques dentro de la sección o a menos de 300 m", "OpenStreetMap e INE", "Más alto"],
       "servicios": ["Supermercados, farmacias, centros de salud, colegios y mercados a menos de 1 km de casa; cada categoría se escala por separado y se promedian", "OpenStreetMap", "Más alto"]
     },
@@ -116,7 +116,7 @@
       "OpenStreetMap depende de lo que haya mapeado la comunidad: algún comercio o parque puede faltar.",
       "Las fuentes tienen fechas distintas (ruido 2021, alquiler 2024, aire 2025). Cada una se indica abajo.",
       "Un municipio grande puede tener zonas muy distintas entre sí (el casco, las urbanizaciones); aquí se resume en un solo valor ponderado por población.",
-      "Fuera de la capital, el mapa de ruido del MITECO solo cubre grandes carreteras, ferrocarriles, aeropuertos y las ciudades más grandes: el resto cuenta como tranquilo."
+      "Fuera de la capital, el ruido solo tiene en cuenta grandes carreteras, ferrocarriles y aeropuertos (mapas del MITECO). El ruido de las calles no cuenta, porque el MITECO solo tiene mapa de algunas ciudades y se mediría a cada municipio con una vara distinta."
     ],
     "sourcesTitle": "Fuentes y licencias",
     "downloaded": "descargado el {d}"

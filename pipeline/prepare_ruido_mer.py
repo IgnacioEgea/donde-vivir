@@ -167,6 +167,12 @@ def main(origenes: list[Path]) -> int:
     limite = region.union_all().buffer(50)
     partes = []
     for nombre, shp in _capas(origenes):
+        if "aglomer" in nombre.lower() or "aglomer" in str(shp).lower():
+            # Solo trae algunas ciudades (Alcalá, Getafe…; no Móstoles ni Alcorcón): usarlo
+            # haría que esas parecieran más ruidosas que las demás. Todos los municipios se
+            # miden igual: grandes carreteras, ferrocarriles y aeropuertos.
+            print(f"  · {nombre}: se omite (cobertura desigual entre municipios)")
+            continue
         crs = gpd.read_file(shp, rows=1).crs
         bbox = tuple(gpd.GeoSeries([limite], crs=CRS_M).to_crs(crs).total_bounds)
         g = gpd.read_file(shp, bbox=bbox)

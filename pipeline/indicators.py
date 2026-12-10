@@ -169,7 +169,8 @@ def ruido(barrios: gpd.GeoDataFrame, raw: Path, umbral: float = 65.0) -> pd.Seri
 
     En la capital se usa el ráster del Mapa Estratégico de Ruido 2021 del
     Ayuntamiento. En el resto de municipios, los mapas estratégicos que publica
-    el MITECO (aglomeraciones, grandes carreteras, ferrocarriles y aeropuertos):
+    el MITECO de grandes carreteras, ferrocarriles y aeropuertos (el de aglomeraciones
+    no se usa porque solo cubre algunas ciudades):
     fuera de ellos solo se cartografía el ruido de esas grandes fuentes.
     """
     zonas_geo = barrios

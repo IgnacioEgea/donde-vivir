@@ -45,7 +45,7 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 | Alquiler | Mediana €/m² al mes (2024) por sección censal | SERPAVI (Ministerio de Vivienda) |
 | Aire | Media anual de NO₂ interpolada (IDW) entre estaciones | Ayuntamiento de Madrid y Red de la Comunidad |
 | Transporte | Salidas por hora en hora punta de paradas a < 500 m (bus) o < 800 m (metro, metro ligero, cercanías) del suelo residencial | GTFS del CRTM y EMT |
-| Ruido | % de suelo residencial con Lden ≥ 65 dB | MER 2021 del Ayuntamiento; fuera de la capital, MER del MITECO (paso manual) |
+| Ruido | % de suelo residencial con Lden ≥ 65 dB | MER 2021 del Ayuntamiento; fuera de la capital, MER del MITECO de carreteras, ferrocarriles y aeropuertos (paso manual) |
 | Zonas verdes | m² de parque por habitante (dentro o a < 300 m) | OpenStreetMap + INE |
 | Servicios | Supermercados, farmacias, centros de salud, colegios y mercados a < 1 km de casa | OpenStreetMap |
 
@@ -97,7 +97,7 @@ Genera `data/external/serpavi_cm_secciones.csv`, `serpavi_cm_municipios.csv` y `
 
 ### Ruido fuera de la capital: paso manual
 
-La web del MITECO pide resolver un reto anti-robots para descargar los mapas estratégicos de ruido. Baja de la [página de los MER](https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html) los cuatro shapefiles Lden (aglomeraciones, carreteras, líneas ferroviarias y aeropuertos) a una carpeta y ejecuta:
+La web del MITECO pide resolver un reto anti-robots para descargar los mapas estratégicos de ruido. Baja de la [página de los MER](https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/calidad-y-evaluacion-ambiental/mer.html) los shapefiles Lden de carreteras, líneas ferroviarias y aeropuertos (el de aglomeraciones se ignora: solo cubre algunas ciudades) a una carpeta y ejecuta:
 
 ```bash
 python pipeline/prepare_ruido_mer.py ruta/a/la/carpeta

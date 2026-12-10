@@ -116,7 +116,7 @@
       "OpenStreetMap depends on what the community has mapped: a shop or park may be missing.",
       "Sources come from different years (noise 2021, rent 2024, air 2025). Each one is listed below.",
       "A large town can contain very different areas (the old centre, outlying estates); here it is summed up in a single population-weighted value.",
-      "Outside the capital, the MITECO noise maps only cover major roads, railways, airports and the largest cities: everywhere else counts as quiet."
+      "Outside the capital, noise only covers major roads, railways and airports (MITECO maps). Street noise is left out, because MITECO only maps some cities and towns would be measured unevenly."
     ],
     "sourcesTitle": "Sources and licences",
     "downloaded": "downloaded on {d}"
