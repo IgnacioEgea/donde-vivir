@@ -137,8 +137,9 @@ def main() -> int:
 
     # GeoJSON ligero para la web: geometría simplificada (~5 m) y 5 decimales
     web = capa[["barrio_id", "geometry"]].merge(df.reset_index(), on="barrio_id")
-    # Los municipios son grandes: se simplifican más que los barrios
-    web["geometry"] = [g.simplify(25 if t == "municipio" else 5, preserve_topology=True)
+    # Los municipios son grandes: se simplifican más que los barrios. Antes se quitan los huecos
+    # diminutos que deja la unión de secciones: rompen el triangulado de MapLibre (triángulo en Getafe)
+    web["geometry"] = [sin_huecos(g).simplify(25 if t == "municipio" else 5, preserve_topology=True)
                        for g, t in zip(web.geometry, web["tipo_zona"])]
     # Punto interior para colocar etiquetas y marcadores (el centroide puede caer fuera)
     pts = web.representative_point().to_crs("EPSG:4326")
@@ -176,6 +177,27 @@ def main() -> int:
         print(f"\n✗ Cobertura insuficiente en: {', '.join(incompletos)}. No se publican estos datos.")
         return 1
     return 0
+
+
+def sin_huecos(geom, min_m2: float = 10_000, min_ancho_m: float = 20):
+    """Quita los huecos interiores pequeños (< `min_m2`) o en forma de rendija (ancho medio
+    < `min_ancho_m`, medido como 2·área/perímetro). CRS en metros. Los enclaves reales se mantienen."""
+    from shapely.geometry import MultiPolygon, Polygon
+
+    def es_real(r) -> bool:
+        h = Polygon(r)
+        return h.area >= min_m2 and 2 * h.area / h.length >= min_ancho_m
+
+    def limpia(p: Polygon) -> Polygon:
+        return Polygon(p.exterior, [r for r in p.interiors if es_real(r)])
+
+    if geom is None or geom.is_empty:
+        return geom
+    if geom.geom_type == "Polygon":
+        return limpia(geom)
+    if geom.geom_type == "MultiPolygon":
+        return MultiPolygon([limpia(p) for p in geom.geoms])
+    return geom
 
 
 def distritos(barrios: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

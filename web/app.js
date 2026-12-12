@@ -73,11 +73,19 @@ const viewValue = (id, view = state.view) => view === "score" ? state.scores.get
 const hasTipos = () => Array.isArray(state.meta?.tipos) && state.meta.tipos.length > 0;
 
 // Nombre de un tipo a partir de su centroide: sus dos puntos fuertes (≥ 60) y flojos (≤ 30)
-function tipoName(j) {
+// Nombre de un tipo: sus 2 criterios más fuertes y más flojos. Si dos tipos quedan con el
+// mismo nombre (pasa con los dos grupos rurales), se usan hasta 3 para distinguirlos.
+function tipoText(j, n) {
   const c = state.meta.tipos[j].centro, w = state.t.tipoWords;
-  const fuertes = CRITERIA.filter((k) => c[k] >= 60).sort((a, b) => c[b] - c[a]).slice(0, 2).map((k) => w.strong[k]);
-  const flojos = CRITERIA.filter((k) => c[k] <= 30).sort((a, b) => c[a] - c[b]).slice(0, 2).map((k) => w.weak[k]);
-  const txt = [fuertes.join(w.and), flojos.join(w.and)].filter(Boolean).join(" · ") || w.average;
+  const list = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")}${w.and}${xs[xs.length - 1]}` : xs.join("");
+  const fuertes = CRITERIA.filter((k) => c[k] >= 60).sort((a, b) => c[b] - c[a]).slice(0, n).map((k) => w.strong[k]);
+  const flojos = CRITERIA.filter((k) => c[k] <= 30).sort((a, b) => c[a] - c[b]).slice(0, n).map((k) => w.weak[k]);
+  return [list(fuertes), list(flojos)].filter(Boolean).join(" · ") || w.average;
+}
+function tipoName(j) {
+  const short = tipoText(j, 2);
+  const dup = state.meta.tipos.some((_, i) => i !== j && tipoText(i, 2) === short);
+  const txt = dup ? tipoText(j, 3) : short;
   return txt.charAt(0).toUpperCase() + txt.slice(1);
 }
 // En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte

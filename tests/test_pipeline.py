@@ -284,3 +284,14 @@ def test_tipos_y_parecidos():
         ids = ps.split(",")
         assert len(ids) == 3 and bid not in ids and "019" not in ids
         assert all(tipo[i] == tipo[bid] for i in ids)
+
+
+def test_sin_huecos_quita_rendijas_y_mantiene_enclaves():
+    from shapely.geometry import Polygon
+    rendija = [(10, 10), (11, 10), (11, 500), (10, 10)]            # ~245 m²
+    grieta = [(50, 20), (54, 20), (54, 5000), (50, 20)]            # ~10.000 m², 4 m de ancho
+    enclave = [(600, 600), (800, 600), (800, 800), (600, 800)]    # 40.000 m²
+    p = Polygon([(0, 0), (1000, 0), (1000, 6000), (0, 6000)], [rendija, grieta, enclave])
+    limpio = build.sin_huecos(p)
+    assert len(limpio.interiors) == 1
+    assert limpio.area == pytest.approx(1000 * 6000 - 200 * 200)

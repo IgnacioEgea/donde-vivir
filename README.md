@@ -4,11 +4,11 @@ Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipio
 
 **[Ver la web → donde-vivir.vercel.app](https://donde-vivir.vercel.app)**
 
-![Mapa de Madrid coloreado según el encaje de cada barrio (capturas de la versión de la capital), con el panel de preferencias y el top 5](docs/capturas/mapa.png)
+![Mapa de la Comunidad de Madrid coloreado según el encaje de cada barrio y municipio, con el panel de preferencias y el top 5](docs/capturas/mapa.png)
 
-| Ficha y comparador | Modo oscuro, en inglés | Móvil |
+| Ficha y comparador | Tipos de zona, modo oscuro, en inglés | Móvil |
 |---|---|---|
-| ![Ficha de Los Jerónimos y comparador de tres barrios](docs/capturas/ficha-comparador.png) | ![La web en inglés y modo oscuro](docs/capturas/oscuro-ingles.png) | ![Vista en móvil](docs/capturas/movil.png) |
+| ![Ficha de Aranjuez y comparador con Los Jerónimos y Getafe](docs/capturas/ficha-comparador.png) | ![Vista de tipos de zona (k-means) en inglés y modo oscuro](docs/capturas/oscuro-ingles.png) | ![Vista en móvil](docs/capturas/movil.png) |
 
 ## Qué puedes hacer
 
