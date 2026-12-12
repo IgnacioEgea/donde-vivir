@@ -1,12 +1,12 @@
 {
-  "generado": "2026-12-10",
+  "generado": "2026-12-12",
   "demo": false,
   "medias": {
     "alquiler": 10.06,
     "aire": 18.22,
-    "transporte": 178.37,
+    "transporte": 177.87,
     "ruido": 10.05,
-    "verde": 52.16,
+    "verde": 51.28,
     "servicios": 24.52
   },
   "fuentes": [
@@ -15,49 +15,49 @@
       "titulo": "Barrios municipales de Madrid",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-barrios-municipales-de-madrid1",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "poblacion_secciones",
       "titulo": "Atlas de distribución de renta de los hogares. Indicadores demográficos (INE)",
       "licencia": "INE (reutilización libre citando la fuente)",
       "ficha": "https://www.ine.es/jaxiT3/Tabla.htm?t=31105",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "aire_estaciones",
       "titulo": "Calidad del aire. Estaciones de control",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-calidad-del-aire-estaciones-de-control1",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "aire_horario",
       "titulo": "Calidad del aire. Datos horarios (desde 2025)",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://datos.gob.es/catalogo/l01280796-calidad-del-aire-datos-horarios-desde-2001",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "aire_cam_estaciones",
       "titulo": "Red de Calidad del Aire de la Comunidad de Madrid. Estaciones",
       "licencia": "CC BY 4.0 · Comunidad de Madrid",
       "ficha": "https://datos.comunidad.madrid/dataset/calidad_aire_estaciones",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "aire_cam_horario",
       "titulo": "Red de Calidad del Aire de la Comunidad de Madrid. Datos horarios",
       "licencia": "CC BY 4.0 · Comunidad de Madrid",
       "ficha": "https://datos.comunidad.madrid/dataset/calidad_aire_datos_historico",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "ruido",
       "titulo": "Mapa Estratégico de Ruido 2021 (ráster)",
       "licencia": "CC BY 4.0 · Ayuntamiento de Madrid",
       "ficha": "https://servpub.madrid.es/IDEAM_WBGEOPORTAL/dataset.iam?id=470b89af-5d64-41d3-8bdb-2fe6badd0364",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "ruido_mer",
@@ -71,56 +71,56 @@
       "titulo": "EMT. GTFS",
       "licencia": "Condiciones de uso de EMT MobilityLabs",
       "ficha": "https://datos.gob.es/en/catalogo/l01280796-emt-gtfs-general-transit-feed-specification1",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "gtfs_metro",
       "titulo": "CRTM. GTFS Red de Metro",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/5c7f2951962540d69ffe8f640d94c246",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "gtfs_cercanias",
       "titulo": "CRTM. GTFS Red de Cercanías",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/1a25440bf66f499bae2657ec7fb40144",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "gtfs_interurbanos",
       "titulo": "CRTM. GTFS Red de Autobuses Interurbanos",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/885399f83408473c8d815e40c5e702b7",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "gtfs_metro_ligero",
       "titulo": "CRTM. GTFS Red de Metro Ligero",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/aaed26cc0ff64b0c947ac0bc3e033196",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "gtfs_urbanos",
       "titulo": "CRTM. GTFS Red de Autobuses Urbanos (otros municipios)",
       "licencia": "Licencia de datos abiertos del CRTM (\"Powered by CRTM\")",
       "ficha": "https://datos.crtm.es/datasets/357e63c2904f43aeb5d8a267a64346d8",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "alquiler_serpavi",
       "titulo": "Sistema Estatal de Referencia del Precio del Alquiler (SERPAVI), 2011-2024",
       "licencia": "Ministerio de Vivienda y Agenda Urbana (condiciones de reutilización por confirmar)",
       "ficha": "https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "secciones_censales",
       "titulo": "Secciones censales 2021 (capa del visor del SERPAVI, INE)",
       "licencia": "CC BY 4.0 · INE",
       "ficha": "https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi",
-      "descargado": "2026-12-10T10:27:08+00:00"
+      "descargado": "2026-12-12T09:10:46+00:00"
     },
     {
       "id": "osm",
@@ -136,9 +136,9 @@
       "centro": {
         "alquiler": 6.1,
         "aire": 19.2,
-        "transporte": 90.4,
+        "transporte": 89.8,
         "ruido": 17.7,
-        "verde": 22.3,
+        "verde": 23.2,
         "servicios": 92.9
       }
     },
@@ -148,44 +148,44 @@
       "centro": {
         "alquiler": 35.3,
         "aire": 15.3,
-        "transporte": 50.5,
+        "transporte": 51.5,
         "ruido": 40.4,
-        "verde": 46.8,
+        "verde": 48.4,
         "servicios": 60.2
       }
     },
     {
       "id": 2,
-      "n": 53,
+      "n": 55,
       "centro": {
-        "alquiler": 42.6,
-        "aire": 16.2,
-        "transporte": 32.7,
-        "ruido": 69.5,
-        "verde": 71.8,
-        "servicios": 31.1
+        "alquiler": 43.4,
+        "aire": 16.7,
+        "transporte": 34.5,
+        "ruido": 70.5,
+        "verde": 72.7,
+        "servicios": 31.5
       }
     },
     {
       "id": 3,
-      "n": 66,
+      "n": 64,
       "centro": {
         "alquiler": 69.4,
         "aire": 44.1,
-        "transporte": 8.3,
-        "ruido": 94.7,
-        "verde": 36.9,
-        "servicios": 10.6
+        "transporte": 6.9,
+        "ruido": 94.3,
+        "verde": 36.6,
+        "servicios": 9.5
       }
     },
     {
       "id": 4,
       "n": 108,
       "centro": {
-        "alquiler": 84.9,
-        "aire": 75.6,
-        "transporte": 1.4,
-        "ruido": 99.0,
+        "alquiler": 85.0,
+        "aire": 75.8,
+        "transporte": 1.3,
+        "ruido": 99.2,
         "verde": 6.6,
         "servicios": 2.7
       }
