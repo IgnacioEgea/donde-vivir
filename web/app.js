@@ -187,7 +187,7 @@ function initMap() {
     container: "map",
     style: isDark() ? STYLE_DARK : STYLE_LIGHT,
     bounds: dataBounds(), fitBoundsOptions: { padding: 24 },
-    minZoom: 8.5, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
+    minZoom: 6, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
     attributionControl: { compact: true, customAttribution: "Datos: Ayto. de Madrid, MIVAU, CRTM, EMT, © OpenStreetMap" },
   });
   map.touchZoomRotate.disableRotation();
@@ -500,38 +500,115 @@ function markScatter() {
 }
 
 // ------------------------------------------------------------------ buscador
-function norm(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+// Busca primero entre las zonas (barrio, distrito o municipio) y, a partir de 3 letras, también
+// direcciones y códigos postales con Photon (geocodificador abierto sobre OpenStreetMap). Al elegir una
+// dirección se pone un pin y se abre la ficha de la zona que la contiene.
+const PHOTON = "https://photon.komoot.io/api/";
+const CM_BBOX = [-4.58, 39.88, -3.05, 41.17]; // Comunidad de Madrid
+function norm(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+// ¿En qué zona cae un punto? (par/impar sobre los anillos de cada polígono)
+function inRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+export function zoneAt(pt, features = state.data.features) {
+  for (const f of features) {
+    const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    if (polys.some((poly) => inRing(pt, poly[0]) && !poly.slice(1).some((h) => inRing(pt, h)))) return f.properties.barrio_id;
+  }
+  return null;
+}
+
+// Texto corto de un resultado de Photon: «Calle Mayor 5» + «28013 Madrid»
+function placeLabel(pr) {
+  const street = pr.street ? `${pr.street}${pr.housenumber ? ` ${pr.housenumber}` : ""}` : "";
+  const main = pr.name && pr.name !== pr.street ? pr.name : street || pr.postcode || pr.city || "";
+  const sub = [main === street ? "" : street, [pr.postcode, pr.city || pr.county].filter(Boolean).join(" ")]
+    .filter((x) => x && x !== main).join(" · ");
+  return { main, sub };
+}
+
+let pin;
+function showPlace(pt, label) {
+  const id = zoneAt(pt);
+  pin?.remove();
+  if (!id) { toast(state.t.searchOutside); return; }
+  const el = document.createElement("div");
+  el.className = "addr-pin"; el.title = label;
+  pin = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(pt).addTo(map);
+  select(id, false);
+  map.flyTo({ center: pt, zoom: Math.max(map.getZoom(), 13), padding: mapPadding(), duration: 800 });
+}
 function initSearch() {
   const input = $("#search"), list = $("#search-list");
-  let items = [], active = -1;
+  let items = [], places = [], active = -1, seq = 0, timer, loading = false;
+  const total = () => items.length + places.length;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
   const draw = () => {
-    list.innerHTML = items.length ? items.map((id, i) => {
+    const zones = items.map((id, i) => {
       const p = props(id);
-      return `<li role="option" id="opt-${id}" data-id="${id}" aria-selected="${i === active}">
+      return `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}">
         <span>${esc(p.nombre)}<small>${esc(zoneSub(p))}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
-    }).join("") : `<li class="search__empty">${esc(state.t.searchEmpty)}</li>`;
+    }).join("");
+    const addr = places.map((pl, k) => {
+      const i = items.length + k;
+      return `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}" class="search__place">
+        <span>${esc(pl.main)}<small>${esc(pl.sub)}</small></span></li>`;
+    }).join("");
+    const empty = !total() && !loading ? `<li class="search__empty">${esc(state.t.searchEmpty)}</li>` : "";
+    list.innerHTML = zones + (places.length ? `<li class="search__group" aria-hidden="true">${esc(state.t.searchPlaces)}</li>` + addr : "")
+      + (loading && !total() ? `<li class="search__empty">${esc(state.t.searchLoading)}</li>` : "") + empty
+      + (places.length ? `<li class="search__credit" aria-hidden="true">Photon · © OpenStreetMap</li>` : "");
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
-    input.setAttribute("aria-activedescendant", active >= 0 ? `opt-${items[active]}` : "");
+    input.setAttribute("aria-activedescendant", active >= 0 ? `opt-${active}` : "");
   };
-  const choose = (id) => { input.value = ""; close(); select(id, true); input.blur(); };
+  const choose = (i) => {
+    const label = input.value;
+    input.value = ""; close(); input.blur();
+    if (i < items.length) { pin?.remove(); select(items[i], true); }
+    else { const pl = places[i - items.length]; showPlace(pl.pt, `${pl.main} ${pl.sub}`.trim() || label); }
+  };
+  async function geocode(q, my) {
+    const url = `${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`;
+    try {
+      const r = await fetch(url);
+      const j = await r.json();
+      if (my !== seq) return;
+      const seen = new Set();
+      places = (j.features || []).map((f) => ({ ...placeLabel(f.properties), pt: f.geometry.coordinates }))
+        .filter((pl) => pl.main && !seen.has(pl.main + pl.sub) && seen.add(pl.main + pl.sub) && zoneAt(pl.pt));
+    } catch { if (my === seq) places = []; }
+    if (my !== seq) return;
+    loading = false;
+    if (active < 0 && total()) active = 0;
+    if (document.activeElement === input) draw();
+  }
   input.oninput = () => {
-    const q = norm(input.value.trim());
-    if (!q) return close();
-    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q)).slice(0, 7);
+    const raw = input.value.trim(), q = norm(raw), my = ++seq;
+    clearTimeout(timer);
+    places = [];
+    if (!q) { loading = false; return close(); }
+    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q)).slice(0, 5);
     active = items.length ? 0 : -1;
+    loading = raw.length >= 3;
     draw();
+    if (loading) timer = setTimeout(() => geocode(raw, my), 350);
   };
   input.onkeydown = (e) => {
-    if (list.hidden) return;
+    if (list.hidden || !total()) { if (e.key === "Escape") { input.value = ""; close(); } return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; draw();
-    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(items[active]); }
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + total()) % total(); draw();
+    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(active); }
     else if (e.key === "Escape") { input.value = ""; close(); }
   };
-  list.onmousedown = (e) => { const li = e.target.closest("li[data-id]"); if (li) { e.preventDefault(); choose(li.dataset.id); } };
+  list.onmousedown = (e) => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); choose(Number(li.dataset.i)); } };
   input.onblur = () => setTimeout(close, 100);
 }
 
@@ -543,7 +620,7 @@ function select(id, fly = false) {
   renderTop5();
   markScatter();
   document.body.classList.toggle("has-card", id != null);
-  if (id == null) { $("#card").hidden = true; return; }
+  if (id == null) { $("#card").hidden = true; pin?.remove(); return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
   renderCard();
   if (fly) flyTo(id); else ensureVisible(id);

@@ -14,6 +14,7 @@ Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipio
 
 - **Elegir qué te importa**: seis criterios con cuatro niveles (nada, poco, bastante, mucho), o empezar por un perfil (ahorrar, familia, sin coche, tranquilidad…).
 - **Ver el mapa recolorearse** al momento, por quintiles de encaje, con tus 5 barrios numerados. Las zonas casi sin viviendas (< 500 hab/km²) aparecen rayadas y no entran en el top 5.
+- **Buscar tu calle o tu código postal**: el buscador encuentra barrios, municipios y direcciones (con [Photon](https://photon.komoot.io), sobre OpenStreetMap), pone un pin y abre la ficha de la zona donde cae.
 - **Abrir la ficha de un barrio**: nota de 0 a 100, puesto, y el valor real de cada criterio frente a la media de Madrid.
 - **Colorear el mapa por un solo criterio** (alquiler en €/m², NO₂, ruido…) con sus valores reales en la leyenda.
 - **Ver por qué un barrio tiene su nota**: cuántos puntos aporta cada criterio con tus pesos.
