@@ -18,6 +18,10 @@ const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const AIR_FAR_M = 2000; // a partir de aquí la ficha avisa de que el aire es poco fiable
 const MAX_COMPARE = 3;
+// Tipos de barrio (k-means): paleta categórica validada (orden fijo, no se recicla)
+const TIPO_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+const TIPO_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
+const tipoColor = (j) => (isDark() ? TIPO_DARK : TIPO_LIGHT)[j % 6];
 const DECIMALS = { alquiler: 1, aire: 1, transporte: 0, ruido: 0, verde: 0, servicios: 0 };
 
 const state = {
@@ -26,8 +30,13 @@ const state = {
   t: null, data: null, meta: null, distritos: null,
   byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
+  view: "score", // "score" = encaje; o un criterio para colorear el mapa con su valor real
+  scatterX: "alquiler", // eje X del gráfico de dispersión
 };
 let fmt = numberFormatter(state.lang);
+// Subtítulo de una zona: el distrito en la capital, «Municipio» fuera de ella
+const zoneSub = (p) => (p.tipo_zona === "municipio" ? state.t.municipality
+  : p.tipo_zona === "barrio" && state.t.capitalDistrict ? state.t.capitalDistrict.replace("{d}", p.distrito) : p.distrito || "");
 let fmtDate = dateFormatter(state.lang);
 
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -58,17 +67,40 @@ function recompute() {
   state.eligible = state.ranking.filter((id) => !props(id).baja_densidad);
 }
 
-// Cortes por quintiles de la puntuación actual → 5 clases de color
-function breaks() {
-  const vals = state.ranking.map((id) => state.scores.get(id)).sort((a, b) => a - b);
+// Valor que colorea el mapa: el encaje o el valor real del criterio elegido
+const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id)
+  : view === "tipo" ? props(id).tipo : props(id)[`${view}_valor`];
+const hasTipos = () => Array.isArray(state.meta?.tipos) && state.meta.tipos.length > 0;
+
+// Nombre de un tipo a partir de su centroide: sus dos puntos fuertes (≥ 60) y flojos (≤ 30)
+function tipoName(j) {
+  const c = state.meta.tipos[j].centro, w = state.t.tipoWords;
+  const fuertes = CRITERIA.filter((k) => c[k] >= 60).sort((a, b) => c[b] - c[a]).slice(0, 2).map((k) => w.strong[k]);
+  const flojos = CRITERIA.filter((k) => c[k] <= 30).sort((a, b) => c[a] - c[b]).slice(0, 2).map((k) => w.weak[k]);
+  const txt = [fuertes.join(w.and), flojos.join(w.and)].filter(Boolean).join(" · ") || w.average;
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+// En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte
+const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp().reverse() : ramp();
+
+// Cortes por quintiles del valor actual → 5 clases de color
+function breaks(view = state.view) {
+  const vals = [...state.byId.keys()].map((id) => viewValue(id, view)).filter((v) => v != null).sort((a, b) => a - b);
   const raw = [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.floor(q * (vals.length - 1))] ?? 50);
   for (let i = 1; i < raw.length; i++) if (raw[i] <= raw[i - 1]) raw[i] = raw[i - 1] + 0.01; // MapLibre exige cortes crecientes
   return raw;
 }
+// Color de una puntuación de encaje (top 5, ficha, comparador)
 function classColor(s) {
   if (s == null) return cssVar("--line");
-  const b = breaks(), r = ramp();
+  const b = breaks("score"), r = ramp();
   return r[b.filter((x) => s >= x).length];
+}
+function viewColor(id) {
+  const v = viewValue(id);
+  if (state.view === "tipo") return v == null ? cssVar("--line") : tipoColor(v);
+  if (v == null) return cssVar("--line");
+  return viewRamp()[breaks().filter((x) => v >= x).length];
 }
 
 // ------------------------------------------------------------------ URL (enlace compartible)
@@ -79,6 +111,8 @@ function readHash() {
   if (w && /^[0-3]{6}$/.test(w)) CRITERIA.forEach((c, i) => { state.weights[c] = Number(w[i]); });
   const c = (h.get("c") || "").split(",").filter((id) => state.byId.has(id)).slice(0, MAX_COMPARE);
   state.compare = c;
+  const v = h.get("v");
+  state.view = CRITERIA.includes(v) || v === "tipo" ? v : "score";
   const b = h.get("b");
   return b && state.byId.has(b) ? b : null;
 }
@@ -87,6 +121,7 @@ function writeHash() {
   h.set("w", CRITERIA.map((c) => state.weights[c]).join(""));
   if (state.selected) h.set("b", state.selected);
   if (state.compare.length) h.set("c", state.compare.join(","));
+  if (state.view !== "score") h.set("v", state.view);
   history.replaceState(null, "", `#${h.toString().replace(/%2C/g, ",")}`);
 }
 
@@ -108,9 +143,35 @@ function eachCoord(g, fn) {
   const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
   polys.forEach((poly) => poly[0].forEach(fn));
 }
+// La ficha va a la derecha si el mapa es ancho; si no, como hoja inferior dentro del mapa (ver style.css)
+const CARD_SIDE_MIN_W = 760;
+const cardAtSide = () => !isMobile() && map.getContainer().clientWidth >= CARD_SIDE_MIN_W;
 function mapPadding() {
-  if (isMobile()) return { top: 16, bottom: 16, left: 16, right: 16 };
-  return { top: 40, bottom: 40, left: 40, right: state.selected ? 400 : 40 };
+  const pad = { top: 40, bottom: 40, left: 40, right: 40 };
+  if (isMobile()) Object.assign(pad, { top: 16, bottom: 16, left: 16, right: 16 });
+  if (state.selected == null) return pad;
+  if (cardAtSide()) pad.right = 400;
+  else {
+    // Deja libre la parte del mapa que tapa la ficha (hoja inferior)
+    const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
+    if (c.height) pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
+  }
+  // Nunca más relleno que mapa: MapLibre deja la cámara en un estado inválido (mapa en negro)
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  if (pad.left + pad.right > w - 80) pad.left = pad.right = 16;
+  if (pad.top + pad.bottom > h - 80) { pad.top = 16; pad.bottom = Math.max(16, h - 120); }
+  return pad;
+}
+
+// Si la ficha tapa el barrio elegido, desplaza el mapa lo justo para que se vea
+function ensureVisible(id) {
+  const p = props(id), card = $("#card");
+  if (!map || card.hidden || !map.loaded()) return; // al abrir con enlace, flyTo lo hace al cargar
+  const pt = map.project([p.label_lon, p.label_lat]);
+  const m = map.getContainer().getBoundingClientRect(), c = card.getBoundingClientRect();
+  const x = m.left + pt.x, y = m.top + pt.y;
+  const covered = x > c.left - 24 && x < c.right + 24 && y > c.top - 24 && y < c.bottom + 24;
+  if (covered) map.easeTo({ center: [p.label_lon, p.label_lat], padding: mapPadding(), duration: 600 });
 }
 
 function initMap() {
@@ -131,6 +192,10 @@ function initMap() {
   const fallback = setTimeout(useBlank, 5000);
   map.on("error", (e) => { if (!map.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message))) useBlank(); });
   map.on("style.load", () => { ready = true; clearTimeout(fallback); addLayers(); });
+  // La atribución compacta se abre sola al cargar y tapa la leyenda: empieza plegada (botón «i»)
+  map.once("load", () => {
+    document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  });
 }
 
 function hatchImage() {
@@ -177,12 +242,14 @@ function addLayers() {
   map.on("mousemove", HIT, (e) => {
     const f = e.features[0];
     setHover(f.id);
-    const p = props(f.id), s = state.scores.get(f.id);
+    const p = props(f.id), v = viewValue(f.id), crit = state.t.criteria[state.view], isTipo = state.view === "tipo";
     tip.hidden = false;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
-    tip.innerHTML = `<span class="tooltip__dot" style="background:${classColor(s)}"></span>
-      <span><b>${esc(p.nombre)}</b><small>${esc(p.distrito)}</small></span>
-      <span class="tooltip__score">${fmt(s, 0)}</span>`;
+    tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
+      <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
+      ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
+        ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
+        : fmt(v, 0)}</span>`}`;
     map.getCanvas().style.cursor = "pointer";
   });
   map.on("mouseleave", HIT, () => { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
@@ -193,13 +260,23 @@ function addLayers() {
 }
 
 function paint() {
+  renderLegend();
   if (!map?.getLayer("barrios-fill")) return;
-  for (const [id, s] of state.scores) map.setFeatureState({ source: "barrios", id }, { score: s ?? -1 });
+  for (const id of state.byId.keys()) {
+    const v = viewValue(id);
+    map.setFeatureState({ source: "barrios", id }, { v: v ?? 0, nodata: v == null });
+  }
+  if (state.view === "tipo") {
+    map.setPaintProperty("barrios-fill", "fill-color", ["match", ["coalesce", ["get", "tipo"], -1],
+      ...state.meta.tipos.flatMap((t) => [t.id, tipoColor(t.id)]), cssVar("--line")]);
+    renderMarkers();
+    return;
+  }
   const [b1, b2, b3, b4] = breaks();
-  const [c1, c2, c3, c4, c5] = ramp();
+  const [c1, c2, c3, c4, c5] = viewRamp();
   map.setPaintProperty("barrios-fill", "fill-color", ["case",
-    ["<", ["coalesce", ["feature-state", "score"], -1], 0], cssVar("--line"),
-    ["step", ["feature-state", "score"], c1, b1, c2, b2, c3, b3, c4, b4, c5]]);
+    ["boolean", ["feature-state", "nodata"], true], cssVar("--line"),
+    ["step", ["feature-state", "v"], c1, b1, c2, b2, c3, b3, c4, b4, c5]]);
   renderMarkers();
 }
 
@@ -208,12 +285,15 @@ function setHover(id) {
   if (state.hovered != null) map.setFeatureState({ source: "barrios", id: state.hovered }, { hover: false });
   state.hovered = id;
   if (id != null) map.setFeatureState({ source: "barrios", id }, { hover: true });
+  markScatter();
 }
 
 // Marcadores numerados del top 5 sobre el mapa
 let markers = [];
 function renderMarkers() {
   markers.forEach((m) => m.remove());
+  // Los números del top 5 solo tienen sentido coloreando por encaje
+  if (state.view !== "score") { markers = []; return; }
   markers = state.eligible.slice(0, 5).map((id, i) => {
     const p = props(id);
     const el = document.createElement("button");
@@ -229,13 +309,7 @@ function renderMarkers() {
 function flyTo(id) {
   const b = new maplibregl.LngLatBounds();
   eachCoord(state.byId.get(id).geometry, (pt) => b.extend(pt));
-  const pad = mapPadding();
-  if (isMobile()) {
-    // La ficha es una hoja inferior fija: deja hueco para la parte del mapa que tapa
-    const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
-    pad.bottom = Math.max(16, Math.min(m.height * 0.6, m.bottom - c.top + 16));
-  }
-  map.fitBounds(b, { padding: pad, maxZoom: 12.6, duration: 800 });
+  map.fitBounds(b, { padding: mapPadding(), maxZoom: 12.6, duration: 800 });
 }
 
 // ------------------------------------------------------------------ panel
@@ -295,7 +369,7 @@ function renderTop5() {
     const p = props(id), s = state.scores.get(id);
     return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
       <span class="rank">${i + 1}</span>
-      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(p.distrito)}</span></span>
+      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span></span>
       <span class="top5__score"><span class="val">${fmt(s, 0)}</span>
         <span class="meter"><span style="width:${s}%;background:${classColor(s)}"></span></span></span>
     </button></li>`;
@@ -304,7 +378,117 @@ function renderTop5() {
 }
 
 function renderLegend() {
-  $(".legend__ramp").innerHTML = ramp().map((c) => `<span style="background:${c}"></span>`).join("");
+  const t = state.t, view = state.view, crit = t.criteria[view];
+  $(".legend").classList.toggle("legend--tipos", view === "tipo");
+  if (view === "tipo") {
+    $(".legend__title").textContent = t.tiposTitle;
+    $(".legend__ramp").innerHTML = "";
+    $(".legend__ends").innerHTML = `<ul class="legend__tipos">${state.meta.tipos.map((tp) =>
+      `<li><span class="sw" style="background:${tipoColor(tp.id)}"></span><span>${esc(tipoName(tp.id))}
+        <small>${esc(tpl(t.tiposCount, { n: tp.n }))}</small></span></li>`).join("")}</ul>
+      <p class="legend__note">${esc(t.tiposNote)}</p>`;
+    return;
+  }
+  $(".legend__title").textContent = crit ? `${crit.name} · ${crit.unit}` : t.legend;
+  $(".legend__ramp").innerHTML = viewRamp().map((c) => `<span style="background:${c}"></span>`).join("");
+  const ends = $(".legend__ends");
+  if (!crit) {
+    ends.innerHTML = `<span>${esc(t.legendLow)}</span><span>${esc(t.legendHigh)}</span>`;
+    return;
+  }
+  // Cortes reales bajo la rampa: el lector ve qué valores hay detrás de cada color
+  const b = breaks(), d = DECIMALS[view];
+  ends.innerHTML = `<span class="legend__ticks">${b.map((x) => `<span>${fmt(x, d)}</span>`).join("")}</span>
+    <span class="legend__dir"><span>${esc(HIGHER_IS_BETTER[view] ? t.legendWorse : t.legendBetter)}</span><span>${esc(HIGHER_IS_BETTER[view] ? t.legendBetter : t.legendWorse)}</span></span>`;
+}
+
+function renderViews() {
+  const box = $("#views"), t = state.t;
+  box.setAttribute("aria-label", t.viewLabel);
+  const views = ["score", ...CRITERIA, ...(hasTipos() ? ["tipo"] : [])];
+  const label = (v) => v === "score" ? t.viewScore : v === "tipo" ? t.viewTipos : t.criteria[v].name;
+  box.innerHTML = views.map((v) => `<button type="button" role="radio" data-v="${v}"
+    class="${v === "tipo" ? "views__tipo" : ""}" aria-checked="${state.view === v}">${esc(label(v))}</button>`).join("");
+  box.onclick = (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b || b.dataset.v === state.view) return;
+    state.view = b.dataset.v;
+    box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
+    paint(); writeHash();
+  };
+  const on = box.querySelector('[aria-checked="true"]');
+  if (on) box.scrollLeft = on.offsetLeft - 8; // en móvil el selector se desplaza: que se vea el activo
+}
+
+// ------------------------------------------------------------------ dispersión (enlazada al mapa)
+// Encaje (Y) frente al valor real de un criterio (X). Pasar el ratón resalta el barrio en el mapa
+// y viceversa; clic abre la ficha. Las zonas casi sin viviendas no se dibujan.
+function niceTicks(lo, hi, n = 4) {
+  const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= step0);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(6));
+  return ticks;
+}
+function renderScatter() {
+  const box = $("#scatter"), t = state.t, xc = state.scatterX;
+  if (!box) return;
+  const sel = $("#scatter-x");
+  sel.setAttribute("aria-label", t.scatterX);
+  sel.innerHTML = CRITERIA.map((c) => `<option value="${c}" ${c === xc ? "selected" : ""}>${esc(t.criteria[c].name)}</option>`).join("");
+  sel.onchange = () => { state.scatterX = sel.value; renderScatter(); };
+  $("#scatter-title").textContent = t.scatterTitle;
+
+  const ids = state.eligible.filter((id) => props(id)[`${xc}_valor`] != null);
+  const W = box.clientWidth || 360, H = 230, m = { l: 34, r: 14, t: 16, b: 34 };
+  const xs = ids.map((id) => props(id)[`${xc}_valor`]);
+  // Recorte a p2-p98 para que un atípico no aplaste la nube (los de fuera se pegan al borde)
+  const sorted = [...xs].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(0.02 * (sorted.length - 1))], hi = sorted[Math.ceil(0.98 * (sorted.length - 1))];
+  const ticks = niceTicks(lo, hi);
+  const x0 = Math.min(lo, ticks[0]), x1 = Math.max(hi, ticks.at(-1));
+  const X = (v) => m.l + (Math.min(Math.max(v, x0), x1) - x0) / (x1 - x0 || 1) * (W - m.l - m.r);
+  // Eje Y ajustado al rango real de notas (con tus pesos casi nunca van de 0 a 100)
+  const sv = ids.map((id) => state.scores.get(id));
+  const yt = niceTicks(Math.max(0, Math.min(...sv) - 3), Math.min(100, Math.max(...sv) + 3), 4);
+  const y0 = Math.min(yt[0], Math.min(...sv)), y1 = Math.max(yt.at(-1), Math.max(...sv));
+  const Y = (v) => H - m.b - (v - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+  const top5 = new Set(state.eligible.slice(0, 5));
+  const grid = yt.map((v) => `<line class="sc-grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>
+    <text class="sc-tick" x="${m.l - 6}" y="${Y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+  const xt = ticks.filter((v) => v >= x0 && v <= x1).map((v) => `<text class="sc-tick" x="${X(v)}" y="${H - m.b + 15}" text-anchor="middle">${fmt(v, 1)}</text>`).join("");
+  // Los puntos del top 5 se dibujan al final para que queden encima
+  const order = [...ids].sort((a, b) => top5.has(a) - top5.has(b));
+  const dots = order.map((id) => {
+    const p = props(id), s = state.scores.get(id);
+    return `<circle class="sc-dot ${top5.has(id) ? "is-top" : ""}" data-id="${id}" cx="${X(p[`${xc}_valor`]).toFixed(1)}" cy="${Y(s).toFixed(1)}"
+      r="${top5.has(id) ? 5.5 : 4}" fill="${classColor(s)}"><title>${esc(p.nombre)} · ${fmt(p[`${xc}_valor`], DECIMALS[xc])} ${esc(t.criteria[xc].unit)} · ${esc(t.score)} ${fmt(s, 0)}</title></circle>`;
+  }).join("");
+  const labels = state.eligible.slice(0, 5).map((id, i) => {
+    const p = props(id);
+    return `<text class="sc-label" x="${X(p[`${xc}_valor`]) + 8}" y="${Y(state.scores.get(id)) + 4}">${i + 1}</text>`;
+  }).join("");
+  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(`${t.scatterTitle} ${t.criteria[xc].name}`)}">
+    ${grid}${xt}
+    <text class="sc-axis" x="${W - m.r}" y="${H - 4}" text-anchor="end">${esc(t.criteria[xc].unit)} · ${esc(HIGHER_IS_BETTER[xc] ? t.scatterHigher : t.scatterLower)}</text>
+    <g class="sc-dots">${dots}</g>${labels}</svg>`;
+  const svg = box.firstElementChild;
+  svg.onmouseover = (e) => { const c = e.target.closest(".sc-dot"); if (c) setHover(c.dataset.id); };
+  svg.onmouseleave = () => setHover(null);
+  svg.onclick = (e) => { const c = e.target.closest(".sc-dot"); if (c) select(c.dataset.id, true); };
+  markScatter();
+}
+function markScatter() {
+  document.querySelectorAll("#scatter .sc-dot").forEach((c) => {
+    c.classList.toggle("is-hover", c.dataset.id === state.hovered);
+    c.classList.toggle("is-sel", c.dataset.id === state.selected);
+  });
+  const svg = $("#scatter svg g.sc-dots");
+  // El resaltado se mueve al frente para que no lo tapen otros puntos
+  [state.selected, state.hovered].forEach((id) => {
+    const c = id && svg?.querySelector(`[data-id="${id}"]`);
+    if (c) svg.appendChild(c);
+  });
 }
 
 // ------------------------------------------------------------------ buscador
@@ -317,7 +501,7 @@ function initSearch() {
     list.innerHTML = items.length ? items.map((id, i) => {
       const p = props(id);
       return `<li role="option" id="opt-${id}" data-id="${id}" aria-selected="${i === active}">
-        <span>${esc(p.nombre)}<small>${esc(p.distrito)}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
+        <span>${esc(p.nombre)}<small>${esc(zoneSub(p))}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
     }).join("") : `<li class="search__empty">${esc(state.t.searchEmpty)}</li>`;
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
@@ -327,7 +511,7 @@ function initSearch() {
   input.oninput = () => {
     const q = norm(input.value.trim());
     if (!q) return close();
-    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${props(id).distrito}`).includes(q)).slice(0, 7);
+    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q)).slice(0, 7);
     active = items.length ? 0 : -1;
     draw();
   };
@@ -349,11 +533,12 @@ function select(id, fly = false) {
   state.selected = id;
   writeHash();
   renderTop5();
+  markScatter();
   document.body.classList.toggle("has-card", id != null);
   if (id == null) { $("#card").hidden = true; return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
   renderCard();
-  if (fly) flyTo(id);
+  if (fly) flyTo(id); else ensureVisible(id);
 }
 
 function delta(c, v) {
@@ -378,13 +563,27 @@ function renderCard() {
   // El puesto se cuenta entre los barrios que pueden entrar en el top 5
   const pos = state.eligible.indexOf(id) + 1;
   const inCompare = state.compare.includes(id);
+  // Por qué esta nota: la nota es Σ w·n / Σ w, así que cada criterio aporta w·n / Σ w puntos
+  // (y deja de sumar w·(100 − n) / Σ w). Misma regla que score(): sin pesos, todos cuentan igual.
+  let ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : state.weights[c] || 0]));
+  if (Object.values(ws).every((w) => w === 0)) ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : 1]));
+  const W = Object.values(ws).reduce((a, b) => a + b, 0) || 1;
+  const aporta = (c) => ws[c] * (p[`${c}_norm`] ?? 0) / W;
+  const resta = (c) => ws[c] * (100 - (p[`${c}_norm`] ?? 0)) / W;
+  const activos = CRITERIA.filter((c) => ws[c] > 0);
+  const names = (cs) => cs.map((c) => `<b>${esc(t.criteria[c].name)}</b>`).join(t.tipoWords.and);
+  const suma = [...activos].sort((a, b) => aporta(b) - aporta(a)).filter((c) => p[`${c}_norm`] >= 50).slice(0, 2);
+  const lastra = [...activos].sort((a, b) => resta(b) - resta(a)).filter((c) => p[`${c}_norm`] < 50).slice(0, 2);
+  const why = [suma.length ? tpl(t.whyAdds, { a: names(suma) }) : "", lastra.length ? tpl(t.whyDrags, { a: names(lastra) }) : ""]
+    .filter(Boolean).join(" ");
   const metrics = CRITERIA.map((c) => {
     const crit = t.criteria[c], v = p[`${c}_valor`], n = p[`${c}_norm`], w = state.weights[c];
     return `<li class="metric ${w === 0 ? "is-off" : ""}">
       <div class="metric__top"><span class="metric__name">${esc(crit.name)} ${weightDots(w)}</span>
         <span class="metric__val">${v == null ? esc(t.noData) : fmt(v, DECIMALS[c])} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
       <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
-      ${delta(c, v)}
+      <div class="metric__foot">${delta(c, v)}<span class="contrib">${ws[c] > 0
+        ? esc(tpl(t.contrib, { p: fmt(aporta(c), 1) })) : esc(t.contribOff)}</span></div>
     </li>`;
   }).join("");
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
@@ -393,7 +592,7 @@ function renderCard() {
   card.innerHTML = `
     <div class="card__grip" aria-hidden="true"></div>
     <header class="card__head">
-      <div><span class="eyebrow">${esc(p.distrito)}</span><h2>${esc(p.nombre)}</h2></div>
+      <div><span class="eyebrow">${esc(zoneSub(p))}</span><h2>${esc(p.nombre)}</h2></div>
       <button class="icon-btn" id="card-close" type="button" aria-label="${esc(t.close)}">
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </header>
@@ -401,14 +600,21 @@ function renderCard() {
       <div class="scorebox" style="--c:${classColor(s)}"><strong>${fmt(s, 0)}</strong><span>${esc(t.outOf)}</span></div>
       <div class="card__facts">
         <span class="card__label">${esc(t.score)}</span>
-        ${pos ? `<span>${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
+        ${pos ? `<span title="${esc(t.rankHint)}">${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
         <span class="muted">${fmt(p.poblacion, 0)} ${esc(t.population.toLowerCase())} · ${fmt(p.densidad_hab_km2, 0)} ${esc(t.density)}</span>
       </div>
     </div>
+    ${why ? `<p class="why">${why}</p>` : ""}
     ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
     <ul class="metrics">${metrics}</ul>
     <p class="fine">${esc(t.whyHint)}${airFar ? ` ${esc(tpl(t.airNote, { d: fmt(p.aire_dist_estacion_m, 0) }))}` : ""}</p>
+    ${p.tipo != null && hasTipos() ? `<section class="card__tipo">
+      <h3 class="eyebrow">${esc(t.tipoTitle)}</h3>
+      <button type="button" class="tipo-chip" id="card-tipo"><span class="sw" style="background:${tipoColor(p.tipo)}"></span>${esc(tipoName(p.tipo))}</button>
+      ${p.parecidos ? `<p class="similar"><span class="muted">${esc(t.similar)}</span> ${p.parecidos.split(",").filter((x) => state.byId.has(x))
+        .map((x) => `<button type="button" class="link" data-open="${x}">${esc(props(x).nombre)}</button>`).join(", ")}</p>` : ""}
+    </section>` : ""}
     <div class="card__actions">
       <button class="btn ${inCompare ? "" : "btn--primary"}" id="card-compare" type="button">${esc(inCompare ? t.compareRemove : t.compareAdd)}</button>
       <button class="btn" id="card-share" type="button">${esc(t.share)}</button>
@@ -416,6 +622,9 @@ function renderCard() {
   $("#card-close").onclick = () => select(null);
   $("#card-compare").onclick = () => toggleCompare(id);
   $("#card-share").onclick = share;
+  card.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => select(b.dataset.open, true); });
+  const tb = $("#card-tipo");
+  if (tb) tb.onclick = () => { state.view = "tipo"; renderViews(); paint(); writeHash(); };
 }
 
 async function share() {
@@ -451,7 +660,7 @@ function renderCompare() {
     <thead><tr><th scope="col"><span class="sr">${esc(t.criteria.alquiler.name)}</span></th>${ids.map((id) => {
       const p = props(id);
       return `<th scope="col"><button type="button" class="compare__name" data-open="${id}">${esc(p.nombre)}</button>
-        <small>${esc(p.distrito)}</small>
+        <small>${esc(zoneSub(p))}</small>
         <button type="button" class="icon-btn icon-btn--sm" data-remove="${id}" aria-label="${esc(t.compareRemove)}">
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></th>`;
     }).join("")}</tr></thead>
@@ -478,7 +687,7 @@ function renderCompare() {
 
 // ------------------------------------------------------------------ arranque
 function update() {
-  recompute(); paint(); renderTop5(); renderCompare(); markProfile(); writeHash();
+  recompute(); paint(); renderTop5(); renderScatter(); renderCompare(); markProfile(); writeHash();
   if (state.selected != null) renderCard();
 }
 
@@ -490,11 +699,12 @@ function renderAll() {
   $("#search").placeholder = state.t.searchPlaceholder;
   $("#search").setAttribute("aria-label", state.t.searchPlaceholder);
   $("#method-link").href = `metodologia.html${state.lang === "en" ? "?lang=en" : ""}`;
+  $("#about-link").href = `sobre.html${state.lang === "en" ? "?lang=en" : ""}`;
   $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
   $("#demo-banner").textContent = state.t.demoBanner;
-  document.title = `${state.t.title} · Madrid`;
+  document.title = `${state.t.title} · ${state.t.city}`;
   map?.getCanvas().setAttribute("aria-label", state.t.mapLabel);
-  renderProfiles(); renderWeights(); renderLegend(); update();
+  renderProfiles(); renderWeights(); renderViews(); update();
 }
 
 async function loadData() {

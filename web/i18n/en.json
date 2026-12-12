@@ -1,10 +1,10 @@
 {
   "title": "Where to live?",
-  "city": "Madrid",
-  "subtitle": "Tell us what matters to you and we'll show you which Madrid neighbourhoods fit.",
+  "city": "Community of Madrid",
+  "subtitle": "Tell us what matters to you and we'll show you which neighbourhoods and towns in the Community of Madrid fit.",
   "language": "ES",
   "languageName": "Español",
-  "searchPlaceholder": "Search neighbourhood or district",
+  "searchPlaceholder": "Search neighbourhood, district or town",
   "searchEmpty": "No results",
   "profilesTitle": "Start from a profile",
   "profiles": {
@@ -20,35 +20,63 @@
   "criteria": {
     "alquiler": { "name": "Rent", "unit": "€/m² per month", "hint": "Cheaper is better" },
     "aire": { "name": "Air quality", "unit": "µg/m³ NO₂", "hint": "Less pollution" },
-    "transporte": { "name": "Public transport", "unit": "departures/h per km²", "hint": "More frequent nearby" },
-    "ruido": { "name": "Noise", "unit": "% of area > 65 dB", "hint": "Quieter is better" },
+    "transporte": { "name": "Public transport", "unit": "departures/h near home", "hint": "More frequent nearby" },
+    "ruido": { "name": "Noise", "unit": "% of residential land > 65 dB", "hint": "Quieter is better" },
     "verde": { "name": "Green space", "unit": "m² per resident", "hint": "More parks nearby" },
     "servicios": { "name": "Amenities", "unit": "index 0-100", "hint": "Shops, health, schools" }
   },
   "top5": "Your top 5",
   "top5Note": "Areas with almost no housing are left out.",
+  "scatterTitle": "Match vs.",
+  "scatterX": "Horizontal axis",
+  "scatterHigher": "higher is better",
+  "scatterLower": "lower is better",
+  "scatterNote": "Each dot is a neighbourhood or town; higher up means a better match with your weights. Hover to see it on the map.",
   "score": "Match",
   "outOf": "/100",
   "legend": "Match with your priorities",
   "legendLow": "Lower",
   "legendHigh": "Higher",
   "legendHatch": "Almost no housing",
-  "vsMean": "vs. Madrid average",
+  "viewLabel": "Colour the map by",
+  "viewScore": "Match",
+  "legendBetter": "Better",
+  "legendWorse": "Worse",
+  "viewTipos": "Area types",
+  "tiposTitle": "Area types (k-means)",
+  "tiposCount": "{n} areas",
+  "tiposNote": "Neighbourhoods and towns grouped by how they score on the six criteria, regardless of your weights.",
+  "tipoTitle": "Area type",
+  "similar": "Most similar:",
+  "tipoWords": {
+    "and": " and ",
+    "average": "average",
+    "strong": { "alquiler": "affordable", "aire": "clean air", "transporte": "well connected", "ruido": "quiet", "verde": "green", "servicios": "well served" },
+    "weak": { "alquiler": "pricey", "aire": "more pollution", "transporte": "less connected", "ruido": "noisy", "verde": "little green", "servicios": "fewer services" }
+  },
+  "vsMean": "vs. regional average",
   "better": "better",
   "worse": "worse",
   "same": "about average",
   "noData": "No data",
-  "rank": "Rank {n} of {total}",
+  "rank": "Ranked {n} of {total} residential areas",
+  "municipality": "Town",
+  "capitalDistrict": "Madrid · {d}",
+  "rankHint": "Areas with hardly any homes are left out, as in the top 5.",
   "population": "Residents",
-  "density": "people/km²",
+  "density": "people/km² of residential land",
   "whyTitle": "How it scores on each criterion",
-  "whyHint": "Bar: 0-100, where 100 is the best in Madrid. Line: city average.",
+  "whyHint": "Bar: 0-100, where 100 is the best in the region. Line: regional average. The points each criterion adds sum to the score.",
+  "whyAdds": "Biggest boost: {a}.",
+  "whyDrags": "Biggest drag: {a}.",
+  "contrib": "adds {p} pts",
+  "contribOff": "not counted",
   "weightIs": "Your weight: {w}",
   "airNote": "Nearest monitoring station is {d} m away: this value is an estimate.",
   "compareAdd": "Add to comparison",
   "compareRemove": "Remove from comparison",
   "compareTitle": "Compare",
-  "compareHint": "Add up to 3 neighbourhoods from their card.",
+  "compareHint": "Add up to 3 areas from their card.",
   "compareClear": "Clear",
   "compareBest": "Best in this comparison",
   "share": "Copy link",
@@ -57,39 +85,165 @@
   "methodology": "Methodology",
   "code": "Code on GitHub",
   "updated": "Data built on {d}",
-  "demoBanner": "Test data: neighbourhoods and values are made up while the real data is prepared.",
-  "lowDensity": "Area with very little housing (woodland, parks or facilities). Shown on the map but left out of your top 5.",
-  "mapLabel": "Map of Madrid neighbourhoods coloured by how well they match you",
+  "demoBanner": "Test data: areas and values are made up while the real data is prepared.",
+  "lowDensity": "Area with very low housing density (woodland, parks, facilities or scattered estates). Shown on the map but left out of your top 5.",
+  "mapLabel": "Map of neighbourhoods and towns in the Community of Madrid coloured by how well they match you",
   "backToMap": "Back to the map",
   "method": {
     "title": "How the match score works",
-    "lead": "Every Madrid neighbourhood has six indicators built from open data. You decide how much each one counts, and the map is recalculated in your browser.",
+    "lead": "Every neighbourhood of the capital and every town in the Community of Madrid has six indicators built from open data. You decide how much each one counts, and the map is recalculated in your browser.",
     "steps": [
-      { "h": "1. One indicator per criterion", "p": "Each of the 131 neighbourhoods gets a single value per criterion, always in real units (euros, micrograms, square metres…). That way the card can say \"€11.1/m², 22% below average\" rather than just an abstract number." },
+      { "h": "1. One indicator per criterion", "p": "Everything is computed for the 4,417 census tracts of the region and aggregated to 131 neighbourhoods of the capital and 178 towns with a population-weighted mean, so each value describes where people live rather than the whole municipal area, which in the mountains is mostly forest. Each criterion stays in real units (euros, micrograms, square metres…). That way the card can say \"€11.1/m², 22% below average\" rather than just an abstract number." },
       { "h": "2. A 0-100 scale", "p": "Values are clipped to the 5th and 95th percentiles, so one outlier doesn't flatten the rest, and rescaled to 0-100. Rent, air and noise are inverted, so 100 is always best." },
       { "h": "3. Your weights", "p": "Each criterion has four levels of importance: none (0), low (1), medium (2) and high (3). The match score is the average of the six indicators weighted by those levels. If everything is set to \"none\", they all count equally." },
-      { "h": "4. Top 5 and colours", "p": "The top 5 are the five best-matching neighbourhoods, leaving out areas with fewer than 500 residents per km² (El Pardo, the airport…), which are hatched on the map. Map colours are quintiles: each shade holds a fifth of the neighbourhoods." }
+      { "h": "4. Top 5 and colours", "p": "The top 5 are the five best-matching areas, leaving out those with fewer than 500 residents per km² of residential land, which are hatched on the map. Density is measured over each tract's residential land (OpenStreetMap), not its whole surface, so a park or a forest does not make an inhabited neighbourhood look empty. Map colours are quintiles: each shade holds a fifth of the areas." }
     ],
     "tableTitle": "Indicators and sources",
     "tableHead": ["Criterion", "Indicator", "Source", "Better when"],
     "rows": {
-      "alquiler": ["Median rent in €/m² per month, from census tract to neighbourhood, weighted by number of rented homes", "SERPAVI 2024, Spanish Ministry of Housing", "Lower"],
-      "aire": ["Annual mean NO₂ (µg/m³), interpolated between stations by inverse distance weighting (IDW)", "Air quality hourly data, Madrid City Council", "Lower"],
-      "transporte": ["Departures per hour in the weekday morning peak (7-9 am) from stops within 500 m (bus) or 800 m (metro and commuter rail), per km²", "EMT and CRTM GTFS feeds", "Higher"],
+      "alquiler": ["Median rent in €/m² per month, per census tract (or the town value if the tract has none), aggregated by population", "SERPAVI 2024, Spanish Ministry of Housing", "Lower"],
+      "aire": ["Annual mean NO₂ (µg/m³), interpolated between stations by inverse distance weighting (IDW)", "Air quality hourly data, Madrid City Council and Community of Madrid network", "Lower"],
+      "transporte": ["Departures per hour in the weekday morning peak (7-9 am) from stops within 500 m (bus) or 800 m (metro, light rail and commuter rail) of where each tract's residents live", "EMT and CRTM GTFS feeds", "Higher"],
       "ruido": ["Share of the area with Lden of 65 dB or more", "Strategic Noise Map 2021", "Lower"],
-      "verde": ["m² of green space per resident, counting parks inside the neighbourhood or within 300 m", "OpenStreetMap and municipal census", "Higher"],
-      "servicios": ["Mean of five categories per 1,000 residents: supermarkets, pharmacies, health centres, schools and markets", "OpenStreetMap and municipal census", "Higher"]
+      "verde": ["m² of green space per resident, counting parks inside the tract or within 300 m", "OpenStreetMap and INE", "Higher"],
+      "servicios": ["Supermarkets, pharmacies, health centres, schools and markets within 1 km of home; each category is scaled separately and averaged", "OpenStreetMap", "Higher"]
     },
-    "whyNo2": "Why NO₂ and not particulates? It's the pollutant every Madrid station measures, and the one that varies most between neighbourhoods. PM2.5 is only measured at a few stations.",
+    "whyNo2": "Why NO₂ and not particulates? It's the pollutant every station measures, and the one that varies most from place to place. PM2.5 is only measured at a few stations.",
     "limitsTitle": "Limitations",
     "limits": [
       "SERPAVI rents come from contracts declared in tax returns, not from listings, so they tend to be below today's asking prices.",
       "Air quality is estimated between stations. The further away the nearest station, the less reliable the value (the card flags this).",
       "OpenStreetMap depends on what the community has mapped: a shop or park may be missing.",
       "Sources come from different years (noise 2021, rent 2024, air 2025). Each one is listed below.",
-      "A large neighbourhood can contain very different areas; here it is summed up in a single value."
+      "A large town can contain very different areas (the old centre, outlying estates); here it is summed up in a single population-weighted value.",
+      "Outside the capital, noise only covers major roads, railways and airports (MITECO maps). Street noise is left out, because MITECO only maps some cities and towns would be measured unevenly."
     ],
     "sourcesTitle": "Sources and licences",
     "downloaded": "downloaded on {d}"
+  },
+  "about": {
+    "nav": "About the project",
+    "eyebrow": "Case study",
+    "title": "Choosing a neighbourhood with open data",
+    "lead": "Flat hunters in the Community of Madrid compare prices on property portals, but what makes a neighbourhood right for you (air, noise, transport, parks) is scattered across public sources that hardly anyone combines. ¿Dónde vivir? brings them together in a map that adapts to what matters to you.",
+    "role": "Product design, data engineering and analysis, end to end.",
+    "stats": [
+      [
+        "309",
+        "neighbourhoods and towns"
+      ],
+      [
+        "6",
+        "criteria"
+      ],
+      [
+        "8",
+        "open sources"
+      ],
+      [
+        "0",
+        "servers"
+      ]
+    ],
+    "problemTitle": "The problem",
+    "problem": [
+      "Property portals sort by price and size. Everything else has to be dug up by hand: a noise map in one viewer, air quality in an hourly CSV, public transport in GTFS files…",
+      "Each source has its own geometry (census tracts, stations, a raster, stops, OpenStreetMap points), its own date and its own licence. Comparing them place by place is out of reach for someone who just wants to decide where to live."
+    ],
+    "processTitle": "Process",
+    "process": [
+      {
+        "h": "1. Pick a city and sources",
+        "p": "I compared the open data of Madrid and Barcelona. Madrid won on coverage: 131 neighbourhoods, everything downloadable without sign-up and hourly air data."
+      },
+      {
+        "h": "2. Bring everything to the census tract",
+        "p": "A Python pipeline brings each source to the 4,417 census tracts of the region: SERPAVI rent, IDW interpolation between 50 air stations, zonal statistics over the noise raster and the MITECO maps, stops within walking distance of residential land and OpenStreetMap counts. It then aggregates to 131 neighbourhoods and 178 towns, weighted by population."
+      },
+      {
+        "h": "3. An explainable method",
+        "p": "Each indicator is clipped to the 5th and 95th percentiles and scaled to 0-100. The score is a weighted mean using your weights: easy to explain and to check."
+      },
+      {
+        "h": "4. An interface for deciding",
+        "p": "Profiles to start with, four importance levels, a top 5, a card that explains the score, a comparison table and a link that keeps your choices."
+      },
+      {
+        "h": "5. Analyse the result",
+        "p": "A notebook explores distributions, correlations between criteria and how robust the top 5 is across 5,000 weight combinations, and groups areas into five types with k-means."
+      },
+      {
+        "h": "6. Automate",
+        "p": "GitHub Actions downloads the sources and rebuilds the data; the site is static and deploys to Vercel on every change."
+      }
+    ],
+    "decisionsTitle": "Design decisions",
+    "decisions": [
+      [
+        "Four levels instead of sliders",
+        "“Not at all, a little, quite, a lot” takes a second; a 0-100 slider invites agonising between 62 and 65 for no difference."
+      ],
+      [
+        "Real units, not just scores",
+        "The card says “€10.4/m², 26% below average”, not “rent: 74”. A number with units can be understood and checked."
+      ],
+      [
+        "The score explains itself",
+        "Each criterion shows how many points it adds with your weights, and one sentence sums up what helps and what hurts."
+      ],
+      [
+        "Quintile colours",
+        "Each shade holds a fifth of the areas, so the map always has contrast whatever weights you choose."
+      ],
+      [
+        "Doubts in plain sight",
+        "Areas with hardly any homes are hatched and kept out of the top 5; the card warns when the air value is far from a station."
+      ],
+      [
+        "No server",
+        "Data is computed once and the score in the browser: the site is fast, cheap to run and works from a link."
+      ]
+    ],
+    "challengesTitle": "Data challenges",
+    "challenges": [
+      [
+        "Transport came out ten times too high",
+        "EMT's GTFS adds an “informative” frequency row to each trip. Expanding it counted buses several times; exploratory analysis exposed it and the pipeline now drops those rows."
+      ],
+      [
+        "A source that blocks automated downloads",
+        "The Ministry's site rejects scripts, so the rent data (SERPAVI) is downloaded by hand and a pipeline step prepares it."
+      ],
+      [
+        "Neighbourhoods and villages on the same scale",
+        "A town in the mountains is mostly forest. Computing per census tract and weighting by population makes its score describe the village where people live, not the whole municipal area."
+      ],
+      [
+        "Air measured at about 50 points",
+        "Values are interpolated between stations and the distance to the nearest one is kept, to warn when the value is more estimate than measurement."
+      ]
+    ],
+    "nextTitle": "Next steps",
+    "next": [
+      "Show how each area changes over the years (rent and air have long series).",
+      "Compare declared rents with listing prices."
+    ],
+    "stackTitle": "Tools",
+    "stack": [
+      "Python · geopandas · rasterstats",
+      "GitHub Actions",
+      "MapLibre GL",
+      "Build-free JavaScript",
+      "Jupyter · scikit-learn",
+      "Vercel"
+    ],
+    "linksTitle": "Explore",
+    "links": {
+      "map": "Open the map",
+      "method": "Methodology",
+      "notebook": "Analysis notebook",
+      "code": "Code on GitHub"
+    },
+    "by": "A portfolio project by Nacho Egea."
   }
 }

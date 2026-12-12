@@ -16,7 +16,7 @@ from shapely.geometry import Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import build  # noqa: E402
 import indicators as ind  # noqa: E402
-from normalize import normalize, score  # noqa: E402
+from normalize import CRITERIOS, normalize, score  # noqa: E402
 
 X0, Y0 = 440000, 4474000  # centro de Madrid en EPSG:25830
 
@@ -121,6 +121,41 @@ def raw(tmp_path, monkeypatch):
                        transform=from_origin(X0, Y0 + 2000, 10, 10), nodata=-9999) as dst:
         dst.write(arr, 1)
 
+    # Ruido fuera de la capital: mapa del MITECO con una franja de 65-70 dB que
+    # cubre la mitad sur del municipio de prueba
+    (r / "ruido_mer").mkdir()
+    gpd.GeoDataFrame({"Rango": ["65-70", "55-60"]},
+                     geometry=[box(X0 + 2000, Y0, X0 + 3000, Y0 + 1000), box(X0 + 2000, Y0 + 1000, X0 + 3000, Y0 + 2000)],
+                     crs=ind.CRS_M).to_crs(4326).to_file(r / "ruido_mer" / "carreteras_lden.geojson", driver="GeoJSON")
+
+    # Secciones censales: una por barrio de la capital y dos en un municipio vecino
+    ext = tmp_path / "external"
+    ext.mkdir()
+    secs = [("2807901001", "28079", "2807901", "Madrid", cells[0]),
+            ("2807901002", "28079", "2807901", "Madrid", cells[1]),
+            ("2807902001", "28079", "2807902", "Madrid", cells[2]),
+            ("2807902002", "28079", "2807902", "Madrid", cells[3]),
+            ("2800501001", "28005", "2800501", "Alcalá de Henares", box(X0 + 2000, Y0, X0 + 3000, Y0 + 1000)),
+            ("2800501002", "28005", "2800501", "Alcalá de Henares", box(X0 + 2000, Y0 + 1000, X0 + 3000, Y0 + 2000))]
+    gpd.GeoDataFrame({"cusec": [x[0] for x in secs], "cumun": [x[1] for x in secs],
+                      "cudis": [x[2] for x in secs], "nmun": [x[3] for x in secs]},
+                     geometry=[x[4] for x in secs], crs=ind.CRS_M).to_crs(4326).to_file(
+        ext / "secciones_cm.geojson", driver="GeoJSON")
+    # Población INE (formato tabla 31105). 2800501003 es nueva desde 2021: se reparte en su distrito
+    (r / "poblacion_secciones").mkdir()
+    pob = {"2807901001": 2000, "2807901002": 1500, "2807902001": 1800, "2807902002": 1200,
+           "2800501001": 900, "2800501002": 100, "2800501003": 500}
+    lines = ["Municipios;Distritos;Secciones;Indicadores demográficos;Periodo;Total"]
+    for c, v in pob.items():
+        for anio, f in (("2024", 1), ("2023", 0.5)):
+            lines.append(f"{c[:5]} X;{c[:7]} X distrito;{c} X sección;Población;{anio};{int(v * f):,}".replace(",", "."))
+            lines.append(f"{c[:5]} X;{c[:7]} X distrito;{c} X sección;Edad media de la población;{anio};42,5")
+    (r / "poblacion_secciones" / "31105.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Suelo residencial: solo la mitad sur de la sección 2800501002
+    gpd.GeoDataFrame({"name": ["Urbanización"]}, geometry=[box(X0 + 2000, Y0 + 1000, X0 + 3000, Y0 + 1100)],
+                     crs=ind.CRS_M).to_crs(4326).to_file(r / "osm" / "residencial.geojson", driver="GeoJSON")
+
+    monkeypatch.setattr(build, "COBERTURA_MINIMA", 0)  # el alquiler falta a propósito
     monkeypatch.setattr(build, "RAW", r)
     monkeypatch.setattr(build, "PROCESSED", tmp_path / "processed")
     monkeypatch.setattr(build, "WEB", tmp_path / "web")
@@ -136,13 +171,24 @@ def test_build_end_to_end(raw):
     assert df.loc["011", "aire_valor"] < df.loc["022", "aire_valor"]
     assert df["aire_norm"].idxmax() == "011"
     # Transporte: 20 salidas/h de metro alcanzan el barrio 011 (y vecinos a < 800 m)
-    assert df.loc["011", "transporte_valor"] >= 20
+    assert df.loc["011", "transporte_valor"] >= 20 and df.loc["m28005", "transporte_valor"] == 0
     # Verde: 40.000 m² de parque en 011
     assert df.loc["011", "verde_valor"] > df.loc["022", "verde_valor"]
     # Alquiler sin datos: todo NaN, pero el resto sigue
     assert df["alquiler_valor"].isna().all()
+    # Comunidad: 4 barrios + 1 municipio, con nombre y tipo de zona
+    assert df.loc["m28005", "nombre"] == "Alcalá de Henares" and df.loc["m28005", "tipo_zona"] == "municipio"
+    assert df.loc["011", "tipo_zona"] == "barrio"
+    # Población: la sección nueva (500) se reparte en su distrito → 1.500 en el municipio
+    assert df.loc["m28005", "poblacion"] == pytest.approx(1500)
+    assert df.loc["011", "poblacion"] == pytest.approx(2000)
+    # Ruido MITECO: la sección sur (≥65 dB) pesa mucho más que la norte
+    assert 50 < df.loc["m28005", "ruido_valor"] < 100
+    # Densidad residencial: la sección norte (150 hab.) solo tiene 0,1 km² residencial
+    assert df.loc["m28005", "densidad_hab_km2"] == pytest.approx((1350 * 1350 + 150 * 1500) / 1500, abs=1)
+    assert df.loc["m28005", "ruido_valor"] == pytest.approx(90, abs=0.5)
     gj = json.loads((raw / "web" / "barrios.geojson").read_text())
-    assert len(gj["features"]) == 4 and gj["features"][0]["properties"]["nombre"]
+    assert len(gj["features"]) == 5 and gj["features"][0]["properties"]["nombre"]
     meta = json.loads((raw / "web" / "meta.json").read_text())
     assert set(meta["medias"]) == {"alquiler", "aire", "transporte", "ruido", "verde", "servicios"}
 
@@ -210,14 +256,31 @@ def test_service_day_ignores_overlap(tmp_path):
     assert day != "20261201"
 
 
-def test_poblacion_from_panel(raw):
-    """El Panel usa '11.0' como código de barrio y el shapefile '011'."""
-    (raw / "raw" / "poblacion").mkdir()
-    rows = [("1", "Centro", f"{c}.0", n, "01/01/2025", "Número habitantes", v)
-            for c, n, v in ((11, "Palacio", 23000), (12, "Embajadores", 46500),
-                            (21, "Imperial", 24000), (22, "Acacias", 38000))]
-    pd.DataFrame(rows, columns=["cod_distrito", "distrito", "cod_barrio", "barrio", "fecha_indicador",
-                                "indicador_completo", "valor_indicador"]).to_csv(
-        raw / "raw" / "poblacion" / "acumulado.csv", sep=";", index=False)
-    pop = build.load_poblacion(build.load_barrios())
-    assert pop.tolist() == [23000, 46500, 24000, 38000]
+def test_osm_filters():
+    import osm
+    expr, conds = osm.parse_filter('nwr["leisure"="garden"]["access"!="private"]')
+    assert expr == "nwr/leisure=garden"
+    assert osm.matches({"leisure": "garden"}, conds)
+    assert not osm.matches({"leisure": "garden", "access": "private"}, conds)
+    for filters in osm.CONFIG["categorias"].values():
+        for f in filters:
+            osm.parse_filter(f)
+
+
+def test_tipos_y_parecidos():
+    from clusters import tipos_y_parecidos
+    rng = np.random.default_rng(1)
+    # Dos grupos claros: centro (transporte alto, alquiler caro) y periferia (al revés)
+    a = pd.DataFrame({f"{c}_norm": rng.normal(80 if c == "transporte" else 20, 3, 10) for c in CRITERIOS})
+    b = pd.DataFrame({f"{c}_norm": rng.normal(20 if c == "transporte" else 80, 3, 10) for c in CRITERIOS})
+    df = pd.concat([a, b], ignore_index=True)
+    df.index = [f"{i:03d}" for i in range(20)]
+    df["baja_densidad"] = False
+    df.loc["019", "baja_densidad"] = True
+    tipo, parecidos, meta = tipos_y_parecidos(df, k=2, n_parecidos=3)
+    assert set(tipo.iloc[:10]) == {0} and set(tipo.iloc[10:]) == {1}  # tipo 0 = más transporte
+    assert [m["n"] for m in meta] == [10, 9]  # la zona de baja densidad no cuenta para el ajuste
+    for bid, ps in parecidos.items():
+        ids = ps.split(",")
+        assert len(ids) == 3 and bid not in ids and "019" not in ids
+        assert all(tipo[i] == tipo[bid] for i in ids)

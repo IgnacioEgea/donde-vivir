@@ -1,10 +1,10 @@
 {
   "title": "¿Dónde vivir?",
-  "city": "Madrid",
-  "subtitle": "Dinos qué te importa y te enseñamos qué barrios de Madrid encajan contigo.",
+  "city": "Comunidad de Madrid",
+  "subtitle": "Dinos qué te importa y te enseñamos qué barrios y municipios de la Comunidad de Madrid encajan contigo.",
   "language": "EN",
   "languageName": "English",
-  "searchPlaceholder": "Buscar barrio o distrito",
+  "searchPlaceholder": "Buscar barrio, distrito o municipio",
   "searchEmpty": "Sin resultados",
   "profilesTitle": "Empieza por un perfil",
   "profiles": {
@@ -20,35 +20,63 @@
   "criteria": {
     "alquiler": { "name": "Alquiler", "unit": "€/m² al mes", "hint": "Más barato, mejor" },
     "aire": { "name": "Calidad del aire", "unit": "µg/m³ de NO₂", "hint": "Menos contaminación" },
-    "transporte": { "name": "Transporte público", "unit": "salidas/h por km²", "hint": "Más frecuencia cerca" },
-    "ruido": { "name": "Ruido", "unit": "% del área > 65 dB", "hint": "Más tranquilo, mejor" },
+    "transporte": { "name": "Transporte público", "unit": "salidas/h cerca de casa", "hint": "Más frecuencia cerca" },
+    "ruido": { "name": "Ruido", "unit": "% del suelo residencial > 65 dB", "hint": "Más tranquilo, mejor" },
     "verde": { "name": "Zonas verdes", "unit": "m² por habitante", "hint": "Más parque cerca" },
     "servicios": { "name": "Servicios", "unit": "índice 0-100", "hint": "Tiendas, salud, colegios" }
   },
-  "top5": "Tus 5 barrios",
+  "top5": "Tus 5 zonas",
   "top5Note": "Sin contar zonas casi sin viviendas.",
+  "scatterTitle": "Encaje frente a",
+  "scatterX": "Eje horizontal",
+  "scatterHigher": "más es mejor",
+  "scatterLower": "menos es mejor",
+  "scatterNote": "Cada punto es un barrio o un municipio; arriba, más encaje con tus pesos. Pasa el ratón para verlo en el mapa.",
   "score": "Encaje",
   "outOf": "/100",
   "legend": "Encaje con tus preferencias",
   "legendLow": "Menos",
   "legendHigh": "Más",
   "legendHatch": "Casi sin viviendas",
-  "vsMean": "vs. media de Madrid",
+  "viewLabel": "Colorear el mapa por",
+  "viewScore": "Encaje",
+  "legendBetter": "Mejor",
+  "legendWorse": "Peor",
+  "viewTipos": "Tipos de zona",
+  "tiposTitle": "Tipos de zona (k-means)",
+  "tiposCount": "{n} zonas",
+  "tiposNote": "Barrios y municipios agrupados por cómo puntúan en los seis criterios, sin tener en cuenta tus pesos.",
+  "tipoTitle": "Tipo de zona",
+  "similar": "Más parecidos:",
+  "tipoWords": {
+    "and": " y ",
+    "average": "en la media",
+    "strong": { "alquiler": "asequible", "aire": "aire limpio", "transporte": "bien conectado", "ruido": "tranquilo", "verde": "verde", "servicios": "con servicios" },
+    "weak": { "alquiler": "caro", "aire": "más contaminación", "transporte": "peor conectado", "ruido": "ruidoso", "verde": "poco verde", "servicios": "menos servicios" }
+  },
+  "vsMean": "vs. media de la Comunidad",
   "better": "mejor",
   "worse": "peor",
   "same": "en la media",
   "noData": "Sin datos",
-  "rank": "Puesto {n} de {total}",
+  "rank": "Puesto {n} de {total} zonas con vivienda",
+  "municipality": "Municipio",
+  "capitalDistrict": "Madrid · {d}",
+  "rankHint": "No cuentan las zonas casi sin viviendas, que tampoco entran en el top 5.",
   "population": "Habitantes",
-  "density": "hab/km²",
+  "density": "hab/km² residencial",
   "whyTitle": "Cómo puntúa en cada criterio",
-  "whyHint": "Barra: 0-100, donde 100 es lo mejor de Madrid. Línea: media de la ciudad.",
+  "whyHint": "Barra: 0-100, donde 100 es lo mejor de la Comunidad. Línea: media de la Comunidad. Los puntos que aporta cada criterio suman la nota.",
+  "whyAdds": "Lo que más le suma: {a}.",
+  "whyDrags": "Lo que más le resta: {a}.",
+  "contrib": "aporta {p} pts",
+  "contribOff": "no cuenta",
   "weightIs": "Tu importancia: {w}",
   "airNote": "Estación de medición más cercana a {d} m: el dato es una estimación.",
   "compareAdd": "Añadir al comparador",
   "compareRemove": "Quitar del comparador",
   "compareTitle": "Comparador",
-  "compareHint": "Añade hasta 3 barrios desde su ficha.",
+  "compareHint": "Añade hasta 3 zonas desde su ficha.",
   "compareClear": "Vaciar",
   "compareBest": "Mejor de la comparación",
   "share": "Copiar enlace",
@@ -57,39 +85,165 @@
   "methodology": "Metodología",
   "code": "Código en GitHub",
   "updated": "Datos generados el {d}",
-  "demoBanner": "Datos de prueba: los barrios y valores son inventados mientras se preparan los datos reales.",
-  "lowDensity": "Zona con muy pocas viviendas (monte, parques o equipamientos). Se ve en el mapa, pero no entra en tu top 5.",
-  "mapLabel": "Mapa de los barrios de Madrid coloreados según tu encaje",
+  "demoBanner": "Datos de prueba: las zonas y valores son inventados mientras se preparan los datos reales.",
+  "lowDensity": "Zona con muy poca densidad de viviendas (monte, parques, equipamientos o urbanizaciones dispersas). Se ve en el mapa, pero no entra en tu top 5.",
+  "mapLabel": "Mapa de los barrios y municipios de la Comunidad de Madrid coloreados según tu encaje",
   "backToMap": "Volver al mapa",
   "method": {
     "title": "Cómo se calcula el encaje",
-    "lead": "Cada barrio de Madrid tiene seis indicadores sacados de datos abiertos. Tú decides cuánto pesa cada uno y el mapa se recalcula en tu navegador.",
+    "lead": "Cada barrio de la capital y cada municipio de la Comunidad de Madrid tiene seis indicadores sacados de datos abiertos. Tú decides cuánto pesa cada uno y el mapa se recalcula en tu navegador.",
     "steps": [
-      { "h": "1. Un indicador por criterio", "p": "Para cada uno de los 131 barrios se calcula un único valor por criterio, siempre en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto." },
-      { "h": "2. Escala de 0 a 100", "p": "Los valores se recortan a los percentiles 5 y 95, para que un barrio atípico no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor." },
+      { "h": "1. Un indicador por criterio", "p": "Todo se calcula en las 4.417 secciones censales de la Comunidad y se agrega a 131 barrios de la capital y 178 municipios con una media ponderada por población: así el valor describe dónde vive la gente y no el término municipal entero, que en la sierra es sobre todo monte. Cada criterio queda en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto." },
+      { "h": "2. Escala de 0 a 100", "p": "Los valores se recortan a los percentiles 5 y 95, para que una zona atípica no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor." },
       { "h": "3. Tus pesos", "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje es la media de los seis indicadores ponderada con esos pesos. Si todo está en «nada», cuentan igual." },
-      { "h": "4. Top 5 y colores", "p": "El top 5 son los cinco barrios con más encaje, sin contar las zonas con menos de 500 habitantes por km² (El Pardo, el aeropuerto…), que se ven rayadas en el mapa. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de los barrios." }
+      { "h": "4. Top 5 y colores", "p": "El top 5 son las cinco zonas con más encaje, sin contar las de menos de 500 habitantes por km² de suelo residencial, que se ven rayadas en el mapa. La densidad se mide sobre el suelo residencial de cada sección (OpenStreetMap), no sobre toda su superficie, para que un parque o un monte no hagan pasar por vacío un barrio habitado. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de las zonas." }
     ],
     "tableTitle": "Indicadores y fuentes",
     "tableHead": ["Criterio", "Indicador", "Fuente", "Mejor si"],
     "rows": {
-      "alquiler": ["Mediana del alquiler en €/m² al mes, de sección censal a barrio, ponderada por número de viviendas en alquiler", "SERPAVI 2024, Ministerio de Vivienda", "Más bajo"],
-      "aire": ["Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)", "Calidad del aire, datos horarios, Ayuntamiento de Madrid", "Más bajo"],
-      "transporte": ["Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro y cercanías), por km²", "GTFS de EMT y CRTM", "Más alto"],
-      "ruido": ["Porcentaje de la superficie con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021", "Más bajo"],
-      "verde": ["m² de zona verde por habitante, contando parques dentro del barrio o a menos de 300 m", "OpenStreetMap y padrón", "Más alto"],
-      "servicios": ["Media de cinco categorías por 1.000 habitantes: supermercados, farmacias, centros de salud, colegios y mercados", "OpenStreetMap y padrón", "Más alto"]
+      "alquiler": ["Mediana del alquiler en €/m² al mes, por sección censal (o del municipio si la sección no tiene dato), agregada con la población", "SERPAVI 2024, Ministerio de Vivienda", "Más bajo"],
+      "aire": ["Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)", "Calidad del aire, datos horarios del Ayuntamiento de Madrid y de la Red de la Comunidad de Madrid", "Más bajo"],
+      "transporte": ["Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro, metro ligero y cercanías) de donde vive la gente de cada sección", "GTFS de EMT y CRTM", "Más alto"],
+      "ruido": ["Porcentaje del suelo residencial con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021 del Ayuntamiento; fuera de la capital, mapas estratégicos del MITECO de carreteras, ferrocarriles y aeropuertos", "Más bajo"],
+      "verde": ["m² de zona verde por habitante, contando parques dentro de la sección o a menos de 300 m", "OpenStreetMap e INE", "Más alto"],
+      "servicios": ["Supermercados, farmacias, centros de salud, colegios y mercados a menos de 1 km de casa; cada categoría se escala por separado y se promedian", "OpenStreetMap", "Más alto"]
     },
-    "whyNo2": "¿Por qué NO₂ y no partículas? Es el contaminante que miden todas las estaciones de Madrid y el que más cambia de un barrio a otro. Las PM2,5 solo se miden en unas pocas estaciones.",
+    "whyNo2": "¿Por qué NO₂ y no partículas? Es el contaminante que miden todas las estaciones y el que más cambia de una zona a otra. Las PM2,5 solo se miden en unas pocas estaciones.",
     "limitsTitle": "Limitaciones",
     "limits": [
       "El alquiler del SERPAVI sale de los contratos declarados en el IRPF, no de los anuncios: suele estar por debajo de lo que piden hoy los portales.",
       "El aire se estima entre estaciones. Cuanto más lejos queda la estación más cercana, menos fiable es el dato (la ficha lo avisa).",
       "OpenStreetMap depende de lo que haya mapeado la comunidad: algún comercio o parque puede faltar.",
       "Las fuentes tienen fechas distintas (ruido 2021, alquiler 2024, aire 2025). Cada una se indica abajo.",
-      "Un barrio grande puede tener zonas muy distintas entre sí; aquí se resume en un solo valor."
+      "Un municipio grande puede tener zonas muy distintas entre sí (el casco, las urbanizaciones); aquí se resume en un solo valor ponderado por población.",
+      "Fuera de la capital, el ruido solo tiene en cuenta grandes carreteras, ferrocarriles y aeropuertos (mapas del MITECO). El ruido de las calles no cuenta, porque el MITECO solo tiene mapa de algunas ciudades y se mediría a cada municipio con una vara distinta."
     ],
     "sourcesTitle": "Fuentes y licencias",
     "downloaded": "descargado el {d}"
+  },
+  "about": {
+    "nav": "Sobre el proyecto",
+    "eyebrow": "Caso de estudio",
+    "title": "Elegir barrio con datos abiertos",
+    "lead": "Quien busca piso en la Comunidad de Madrid compara precios en los portales, pero lo que hace que un barrio encaje contigo (el aire, el ruido, el transporte, los parques) está repartido en fuentes públicas que casi nadie cruza. ¿Dónde vivir? las junta en un mapa que se adapta a lo que te importa.",
+    "role": "Diseño de producto, ingeniería de datos y análisis, de principio a fin.",
+    "stats": [
+      [
+        "309",
+        "barrios y municipios"
+      ],
+      [
+        "6",
+        "criterios"
+      ],
+      [
+        "13",
+        "fuentes abiertas"
+      ],
+      [
+        "0",
+        "servidores"
+      ]
+    ],
+    "problemTitle": "El problema",
+    "problem": [
+      "Los portales inmobiliarios ordenan por precio y metros. Lo demás hay que buscarlo a mano: un mapa de ruido en un visor, la calidad del aire en un CSV horario, el transporte en ficheros GTFS…",
+      "Cada fuente tiene su propia geometría (secciones censales, estaciones, un ráster, paradas, puntos de OpenStreetMap), su fecha y su licencia. Compararlas zona a zona no está al alcance de una persona que solo quiere decidir dónde vivir."
+    ],
+    "processTitle": "Proceso",
+    "process": [
+      {
+        "h": "1. Elegir ciudad y fuentes",
+        "p": "Comparé los datos abiertos de Madrid y Barcelona. Madrid ganó por cobertura: 131 barrios, todo descargable sin registro y aire actualizado cada hora."
+      },
+      {
+        "h": "2. Llevar todo a la sección censal",
+        "p": "Un pipeline en Python lleva cada fuente a las 4.417 secciones censales de la Comunidad: alquiler del SERPAVI, interpolación IDW entre 50 estaciones de aire, estadística zonal sobre el ráster de ruido y los mapas del MITECO, paradas a pie desde el suelo residencial y conteos de OpenStreetMap. Después agrega a 131 barrios y 178 municipios ponderando por población."
+      },
+      {
+        "h": "3. Un método explicable",
+        "p": "Cada indicador se recorta a los percentiles 5 y 95 y se escala a 0-100. La nota es una media ponderada con los pesos que eliges: sencilla de explicar y de comprobar."
+      },
+      {
+        "h": "4. Una interfaz para decidir",
+        "p": "Perfiles para empezar, cuatro niveles de importancia, un top 5, una ficha que explica la nota, un comparador y un enlace que guarda tu elección."
+      },
+      {
+        "h": "5. Analizar el resultado",
+        "p": "Un notebook explora las distribuciones, las correlaciones entre criterios, la robustez del top 5 ante 5.000 combinaciones de pesos y agrupa las zonas en cinco tipos con k-means."
+      },
+      {
+        "h": "6. Automatizar",
+        "p": "GitHub Actions descarga las fuentes y regenera los datos; la web es estática y se publica en Vercel con cada cambio."
+      }
+    ],
+    "decisionsTitle": "Decisiones de diseño",
+    "decisions": [
+      [
+        "Cuatro niveles en vez de deslizadores",
+        "«Nada, poco, bastante, mucho» se decide en un segundo; un deslizador de 0 a 100 invita a dudar entre 62 y 65 sin que cambie nada."
+      ],
+      [
+        "Unidades reales, no solo notas",
+        "La ficha dice «10,4 €/m², un 26 % menos que la media», no «alquiler: 74». Un número con unidades se entiende y se puede comprobar."
+      ],
+      [
+        "La nota se explica sola",
+        "Cada criterio muestra cuántos puntos aporta con tus pesos, y una frase resume qué suma y qué resta."
+      ],
+      [
+        "Colores por quintiles",
+        "Cada tono agrupa a una quinta parte de las zonas, así el mapa siempre tiene contraste, cambies los pesos como los cambies."
+      ],
+      [
+        "Lo dudoso, a la vista",
+        "Las zonas casi sin viviendas se rayan y no entran en el top 5; la ficha avisa cuando el dato de aire está lejos de una estación."
+      ],
+      [
+        "Sin servidor",
+        "Los datos se calculan una vez y la nota se calcula en el navegador: la web es rápida, barata de mantener y funciona con un enlace."
+      ]
+    ],
+    "challengesTitle": "Retos de datos",
+    "challenges": [
+      [
+        "El transporte salía multiplicado por diez",
+        "El GTFS de la EMT añade a cada viaje una fila «informativa» de frecuencias. Expandirla contaba los autobuses varias veces; el análisis exploratorio lo destapó y el pipeline ahora las descarta."
+      ],
+      [
+        "Una fuente que bloquea descargas automáticas",
+        "La web del Ministerio responde con error a los scripts, así que el alquiler (SERPAVI) se descarga a mano y un paso del pipeline lo prepara."
+      ],
+      [
+        "Barrios y pueblos en la misma escala",
+        "Un municipio de la sierra es casi todo monte. Calcular por sección censal y ponderar por población hace que su nota describa el pueblo donde vive la gente y no el término entero."
+      ],
+      [
+        "Aire medido en unos 50 puntos",
+        "Se interpola entre estaciones y se guarda la distancia a la más cercana, para avisar cuando el valor es más estimación que medida."
+      ]
+    ],
+    "nextTitle": "Siguientes pasos",
+    "next": [
+      "Ver cómo cambia cada zona con los años (alquiler y aire tienen series largas).",
+      "Contrastar el alquiler declarado con precios de anuncios."
+    ],
+    "stackTitle": "Herramientas",
+    "stack": [
+      "Python · geopandas · rasterstats",
+      "GitHub Actions",
+      "MapLibre GL",
+      "JavaScript sin build",
+      "Jupyter · scikit-learn",
+      "Vercel"
+    ],
+    "linksTitle": "Explora",
+    "links": {
+      "map": "Abrir el mapa",
+      "method": "Metodología",
+      "notebook": "Notebook de análisis",
+      "code": "Código en GitHub"
+    },
+    "by": "Un proyecto de portfolio de Nacho Egea."
   }
 }

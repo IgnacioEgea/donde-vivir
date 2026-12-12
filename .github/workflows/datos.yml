@@ -39,27 +39,53 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r pipeline/requirements.txt
 
+      - name: Recuperar la población del INE de la ejecución anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw/poblacion_secciones
+          key: ine-poblacion-${{ github.run_id }}
+          restore-keys: ine-poblacion-
+
       - name: Descargar fuentes oficiales
         # Sigue aunque falle alguna fuente: el informe dice cuáles faltan
         continue-on-error: true
         run: python pipeline/download.py ${{ inputs.fuentes }}
 
+      - name: Guardar la población del INE para la próxima ejecución
+        if: always() && hashFiles('data/raw/poblacion_secciones/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw/poblacion_secciones
+          key: ine-poblacion-${{ github.run_id }}
+
       # Overpass falla a ratos: se guarda la última descarga buena de cada
       # categoría y, si una consulta falla, se reutiliza la anterior
       - name: Recuperar OpenStreetMap de la ejecución anterior
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: data/raw/osm
-          key: osm-${{ github.run_id }}
-          restore-keys: osm-
+          key: osm-cm-${{ github.run_id }}
+          restore-keys: osm-cm-
+
+      - name: Instalar osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
 
       - name: Descargar OpenStreetMap
         # En un push no hay inputs: se descarga siempre
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.osm }}
         # Tope propio: si Overpass se cuelga, se sigue con lo que haya en caché
-        timeout-minutes: 40
+        timeout-minutes: 60
         continue-on-error: true
         run: python -u pipeline/osm.py
+
+      # Se guarda aunque falle algo después (o alguna consulta de Overpass):
+      # la siguiente ejecución reutiliza lo que sí se descargó
+      - name: Guardar OpenStreetMap para la próxima ejecución
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw/osm
+          key: osm-cm-${{ github.run_id }}
 
       - name: Revisar lo descargado
         continue-on-error: true
