@@ -96,3 +96,7 @@ Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: e
 
 - Código: MIT.
 - Datos: © Ayuntamiento de Madrid (CC BY 4.0), Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT Madrid, © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.
+
+## Analítica
+
+La web usa [GoatCounter](https://www.goatcounter.com) (sin cookies, sin datos personales) para contar visitas y qué funciones se usan: pesos, perfiles, ficha, top 5, comparador, buscador, vista por criterio, idioma… Todo está en [`web/analytics.js`](web/analytics.js), que escucha la página sin tocar `app.js`. Solo cuenta en `donde-vivir.vercel.app`; en local y en vistas previas los eventos salen en la consola. Abre la web con `?yo=1` para que tus propias visitas no cuenten (`?yo=0` lo deshace).
