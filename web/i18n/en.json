@@ -4,7 +4,10 @@
   "subtitle": "Tell us what matters to you and we'll show you which neighbourhoods and towns in the Community of Madrid fit.",
   "language": "ES",
   "languageName": "Español",
-  "searchPlaceholder": "Search neighbourhood, district or town",
+  "searchPlaceholder": "Search a neighbourhood, town or address",
+  "searchPlaces": "Addresses",
+  "searchLoading": "Searching addresses…",
+  "searchOutside": "That address is outside the Community of Madrid",
   "searchEmpty": "No results",
   "profilesTitle": "Start from a profile",
   "profiles": {

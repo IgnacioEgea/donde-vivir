@@ -4,7 +4,10 @@
   "subtitle": "Dinos qué te importa y te enseñamos qué barrios y municipios de la Comunidad de Madrid encajan contigo.",
   "language": "EN",
   "languageName": "English",
-  "searchPlaceholder": "Buscar barrio, distrito o municipio",
+  "searchPlaceholder": "Busca tu barrio, municipio o dirección",
+  "searchPlaces": "Direcciones",
+  "searchLoading": "Buscando direcciones…",
+  "searchOutside": "Esa dirección está fuera de la Comunidad de Madrid",
   "searchEmpty": "Sin resultados",
   "profilesTitle": "Empieza por un perfil",
   "profiles": {
