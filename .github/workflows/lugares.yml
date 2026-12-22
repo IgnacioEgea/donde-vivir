@@ -1,0 +1,41 @@
+# Lista urbanizaciones y otras zonas con nombre para el buscador (web/data/lugares.json).
+# Va aparte de «Datos» porque casi nunca cambian: se lanza a mano o al tocar el script.
+name: Lugares
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "scripts/build_lugares.py"
+      - ".github/workflows/lugares.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lugares:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - run: python -u scripts/build_lugares.py
+      - name: Subir el resultado a la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data/lugares.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios"
+          else
+            git commit -m "Actualiza urbanizaciones y zonas (ejecución ${{ github.run_number }}) [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          fi
