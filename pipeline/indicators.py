@@ -354,34 +354,85 @@ def _informative_frequencies(freq: pd.DataFrame, st: pd.DataFrame) -> set[str]:
     return set(inside["trip_id"])
 
 
-def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
-    """Salidas por hora de cada parada en la franja indicada de un martes típico.
+# El GTFS de Metro que publica el CRTM trae la línea 3 en routes.txt y sus andenes en stops.txt,
+# pero ningún viaje: sin ella, Sol, Lavapiés o Villaverde salían peor conectados de lo que están.
+# Se reconstruye con sus estaciones en orden y valores prudentes: un tren cada 4 min en hora
+# punta (como las líneas 1, 4 y 6 en ese mismo GTFS) y 2 min entre estaciones.
+LINEA_3 = ["MONCLOA", "ARGUELLES", "VENTURA RODRIGUEZ", "PLAZA DE ESPAÑA", "CALLAO", "SOL", "LAVAPIES", "EMBAJADORES",
+           "PALOS DE LA FRONTERA", "DELICIAS", "LEGAZPI", "ALMENDRALES", "HOSPITAL 12 DE OCTUBRE", "SAN FERMIN-ORCASUR",
+           "CIUDAD DE LOS ANGELES", "VILLAVERDE BAJO CRUCE", "SAN CRISTOBAL", "VILLAVERDE ALTO", "EL CASAR"]
+LINEA_3_ID, LINEA_3_INTERVALO, LINEA_3_ENTRE_ESTACIONES = "4__3___", 240, 120  # segundos
 
-    Tiene en cuenta los dos modos de GTFS: viajes con horario (stop_times) y
-    viajes por frecuencia (frequencies.txt, típico de metro y EMT), donde
-    stop_times solo es una plantilla y las salidas salen de headway_secs.
-    """
+
+def _sin_tildes(x) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(x).upper().replace("Ñ", "\0")) if not unicodedata.combining(c)).replace("\0", "Ñ")
+
+
+def _completar_linea_3(zip_path: Path, routes, trips, st, freq):
+    """Añade los viajes de la línea 3 si el GTFS de Metro la declara y no trae ninguno."""
+    if LINEA_3_ID not in set(routes["route_id"]) or LINEA_3_ID in set(trips["route_id"]):
+        return trips, st, freq
+    stops = _read_gtfs(zip_path, "stops.txt", usecols=["stop_id", "stop_name"])
+    stops = stops[~stops["stop_id"].str.startswith(("acc_", "est_"))]
+    por_nombre = stops.assign(k=stops["stop_name"].map(_sin_tildes)).drop_duplicates("k").set_index("k")["stop_id"]
+    ids = [por_nombre.get(n) for n in LINEA_3]
+    if None in ids:
+        print(f"    ! Línea 3: no encuentro {[n for n, i in zip(LINEA_3, ids) if i is None]}")
+        ids = [i for i in ids if i is not None]
+    ruta = routes[routes["route_id"] == LINEA_3_ID].iloc[0]
+    for sentido, paradas in (("ida", ids), ("vuelta", ids[::-1])):
+        t = f"linea3-{sentido}"
+        trips = pd.concat([trips, pd.DataFrame([{**ruta, "trip_id": t}])], ignore_index=True)
+        segs = [i * LINEA_3_ENTRE_ESTACIONES for i in range(len(paradas))]
+        st = pd.concat([st, pd.DataFrame({
+            "trip_id": t, "stop_id": paradas, "route_id": LINEA_3_ID, "route_type": ruta["route_type"],
+            "departure_time": [f"{x // 3600:02d}:{x // 60 % 60:02d}:{x % 60:02d}" for x in segs]})], ignore_index=True)
+        # Dos franjas, como el resto de líneas: es una plantilla, no un viaje con hora propia
+        freq = pd.concat([freq, pd.DataFrame([
+            {"trip_id": t, "start_time": a, "end_time": b, "headway_secs": str(LINEA_3_INTERVALO)}
+            for a, b in (("07:00:00", "08:00:00"), ("08:00:00", "09:00:00"))])], ignore_index=True)
+    print(f"    Metro: línea 3 reconstruida con {len(ids)} estaciones (el GTFS no trae sus viajes)")
+    return trips, st, freq
+
+
+def _viajes_activos(zip_path: Path, t0: int, t1: int):
+    """Viajes del día típico: (día, viajes con su línea, horarios, frecuencias reales)."""
     day, active = _service_day(zip_path)
-    t0, t1 = _secs(pd.Series([start])).iat[0], _secs(pd.Series([end])).iat[0]
-    hours = (t1 - t0) / 3600
+    cols = {"route_id", "route_type", "route_short_name", "route_color"}
+    routes = _read_gtfs(zip_path, "routes.txt", usecols=lambda c: c.strip() in cols)
+    routes = routes.reindex(columns=sorted(cols))
     trips = _read_gtfs(zip_path, "trips.txt", usecols=["route_id", "service_id", "trip_id"])
-    routes = _read_gtfs(zip_path, "routes.txt", usecols=["route_id", "route_type"])
     trips = trips[trips["service_id"].isin(active)].merge(routes, on="route_id")
     st = _read_gtfs(zip_path, "stop_times.txt", usecols=["trip_id", "stop_id", "departure_time"])
-    st = st.merge(trips[["trip_id", "route_type"]], on="trip_id")
-
+    st = st.merge(trips[["trip_id", "route_id", "route_type"]], on="trip_id")
     try:
         freq = _read_gtfs(zip_path, "frequencies.txt", usecols=["trip_id", "start_time", "end_time", "headway_secs"])
         freq = freq[freq["trip_id"].isin(trips["trip_id"])]
     except (FileNotFoundError, ValueError):
         freq = pd.DataFrame(columns=["trip_id", "start_time", "end_time", "headway_secs"])
     freq = freq[~freq["trip_id"].isin(_informative_frequencies(freq, st))]
+    trips, st, freq = _completar_linea_3(zip_path, routes, trips, st, freq)
+    return day, active, routes, trips, st, freq
+
+
+def salidas_por_linea(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
+    """Salidas por hora de cada línea en cada parada, en la franja indicada de un martes típico.
+
+    Tiene en cuenta los dos modos de GTFS: viajes con horario (stop_times) y
+    viajes por frecuencia (frequencies.txt, típico de metro y EMT), donde
+    stop_times solo es una plantilla y las salidas salen de headway_secs.
+    """
+    t0, t1 = _secs(pd.Series([start])).iat[0], _secs(pd.Series([end])).iat[0]
+    hours = (t1 - t0) / 3600
+    day, active, routes, trips, st, freq = _viajes_activos(zip_path, t0, t1)
+    clave = ["stop_id", "route_id", "route_type"]
 
     # 1) Viajes con horario fijo
     fixed = st[~st["trip_id"].isin(freq["trip_id"])]
     secs = _secs(fixed["departure_time"])
     fixed = fixed[(secs >= t0) & (secs < t1)]
-    counts = [fixed.groupby(["stop_id", "route_type"]).size().rename("n")]
+    counts = [fixed.groupby(clave).size().rename("n")]
 
     # 2) Viajes por frecuencia: salidas en la franja = solape / intervalo
     if len(freq):
@@ -391,22 +442,36 @@ def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:
         per_trip = f.groupby("trip_id")["n"].sum()
         tpl = st[st["trip_id"].isin(per_trip.index)].drop_duplicates(["trip_id", "stop_id"])
         tpl = tpl.assign(n=tpl["trip_id"].map(per_trip))
-        counts.append(tpl.groupby(["stop_id", "route_type"])["n"].sum())
+        counts.append(tpl.groupby(clave)["n"].sum())
 
-    total = pd.concat(counts).groupby(level=[0, 1]).sum()
+    total = pd.concat(counts).groupby(level=[0, 1, 2]).sum()
     out = (total / hours).rename("salidas_hora").reset_index()
     out = out[out["salidas_hora"] > 0]
     if out.empty:
         raise ValueError(f"{zip_path.name}: ninguna salida entre {start} y {end} el día {day}")
-    stops = _read_gtfs(zip_path, "stops.txt", usecols=["stop_id", "stop_lat", "stop_lon"])
-    out = out.merge(stops, on="stop_id")
+    cols = ["stop_id", "stop_name", "stop_lat", "stop_lon"]
+    stops = _read_gtfs(zip_path, "stops.txt", usecols=lambda c: c.strip() in cols).reindex(columns=cols)
+    out = out.merge(stops, on="stop_id").merge(routes.drop(columns="route_type"), on="route_id", how="left")
     out["fuente"] = zip_path.parent.name
     out["dia"] = day
     # Diagnóstico en el log: ayuda a ver de un vistazo si un feed cambia de escala
+    por_parada = out.groupby("stop_id")["salidas_hora"].sum()
     print(f"    {zip_path.parent.name}: {len(active)} servicios, {len(trips)} viajes, "
-          f"{len(freq)} filas de frecuencia, {len(out)} paradas, "
-          f"{out['salidas_hora'].sum():,.0f} salidas/h en total, máx. {out['salidas_hora'].max():,.0f} en una parada")
+          f"{len(freq)} filas de frecuencia, {len(por_parada)} paradas, {out['route_id'].nunique()} líneas, "
+          f"{por_parada.sum():,.0f} salidas/h en total, máx. {por_parada.max():,.0f} en una parada")
     return out
+
+
+def departures_per_hour(zip_path: Path, start: str = "07:00:00", end: str = "09:00:00") -> pd.DataFrame:
+    """Salidas por hora de cada parada (todas las líneas juntas)."""
+    out = salidas_por_linea(zip_path, start, end)
+    return (out.groupby(["stop_id", "route_type", "stop_lat", "stop_lon", "fuente", "dia"], as_index=False)["salidas_hora"]
+            .sum())
+
+
+def _es_ferrocarril(route_type: pd.Series) -> pd.Series:
+    t = route_type.astype(int)
+    return t.isin([0, 1, 2, 5, 7, 12]) | (t // 100).isin([1, 4, 9])
 
 
 def transporte(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
@@ -426,7 +491,7 @@ def transporte(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
     pts = gpd.GeoDataFrame(deps, geometry=gpd.points_from_xy(deps["stop_lon"].astype(float),
                                                             deps["stop_lat"].astype(float)),
                            crs="EPSG:4326").to_crs(CRS_M)
-    rail = pts["route_type"].astype(int).isin([0, 1, 2, 5, 7, 12]) | (pts["route_type"].astype(int) // 100).isin([1, 4, 9])
+    rail = _es_ferrocarril(pts["route_type"])
     # Salidas por hora en las paradas a pie desde donde vive la gente de cada sección
     result = pd.Series(0.0, index=barrios["barrio_id"])
     punto = gpd.GeoDataFrame({"barrio_id": barrios["barrio_id"].to_numpy()},
@@ -440,42 +505,58 @@ def transporte(barrios: gpd.GeoDataFrame, raw: Path) -> pd.Series:
 
 
 # ---------------------------------------------------------------------------
-# Zonas verdes: m² de parque por habitante (dentro del barrio o a < 300 m)
+# Zonas verdes: % de verde (parques, bosque y monte) a menos de 1 km de casa
 # ---------------------------------------------------------------------------
 
-def verde(barrios: gpd.GeoDataFrame, raw: Path, buffer_m: int = 300) -> pd.Series:
-    path = raw / "osm" / "verde.geojson"
-    if not path.exists():
+RADIO_VERDE = 1000  # m, el mismo paseo que en servicios
+
+
+def verde(barrios: gpd.GeoDataFrame, raw: Path, radio: int = RADIO_VERDE) -> pd.Series:
+    """Parte del entorno de casa (círculo de 1 km) que es parque, bosque o monte.
+
+    Se mide sobre superficie y no por habitante: dividir entre los vecinos
+    premiaba a los sitios con poca gente (El Pardo) y dejaba sin verde a los
+    pueblos rodeados de pinar, porque el monte no está cartografiado como parque.
+    """
+    capas = [p for c in ("verde", "naturaleza") if (p := raw / "osm" / f"{c}.geojson").exists()]
+    if not capas:
         return _nan(barrios, "Verde: falta data/raw/osm/verde.geojson (ejecuta pipeline/osm.py)")
-    parks = gpd.read_file(path).to_crs(CRS_M)
-    parks = gpd.GeoDataFrame(geometry=[parks.union_all()], crs=CRS_M)
-    zones = barrios[["barrio_id", "geometry"]].copy()
-    zones["geometry"] = zones.buffer(buffer_m)
+    geoms = pd.concat([gpd.read_file(p).to_crs(CRS_M).geometry for p in capas])
+    # Unidos para no contar dos veces un pinar que está dentro de un parque
+    unido = gpd.GeoSeries(geoms.simplify(5).buffer(0).to_numpy(), crs=CRS_M).union_all()
+    parks = gpd.GeoDataFrame(geometry=gpd.GeoSeries([unido], crs=CRS_M).explode(ignore_index=True), crs=CRS_M)
+    zones = gpd.GeoDataFrame({"barrio_id": barrios["barrio_id"].to_numpy()},
+                             geometry=_punto(barrios).buffer(radio).to_numpy(), crs=CRS_M)
+    circulo = zones.set_index("barrio_id").area
     inter = gpd.overlay(zones, parks, how="intersection")
-    area = inter.set_index("barrio_id").area.reindex(barrios["barrio_id"]).fillna(0)
-    pop = barrios.set_index("barrio_id")["poblacion"]
-    return (area / pop).round(1)
+    area = inter.assign(a=inter.area).groupby("barrio_id")["a"].sum().reindex(barrios["barrio_id"]).fillna(0)
+    return (area / circulo * 100).round(1)
 
 
 # ---------------------------------------------------------------------------
-# Servicios: 5 categorías a menos de 1 km (cada una se normaliza por separado)
+# Ocio y servicios: categorías a pie de casa (cada una se normaliza por separado)
 # ---------------------------------------------------------------------------
 
-SERVICIOS = ["supermercados", "farmacias", "centros_salud", "colegios", "mercados"]
+# El día a día y el ocio cuentan la mitad cada uno en la nota (ver build.py)
+DIA_A_DIA = ["supermercados", "farmacias", "centros_salud", "colegios", "guarderias", "mercados"]
+OCIO = ["restaurantes", "bares_cafes", "cultura", "deporte", "centros_comerciales"]
+SERVICIOS = DIA_A_DIA + OCIO
 RADIO_SERVICIOS = 1000  # m, unos 12-15 minutos andando
+# A un centro comercial se va más lejos: con 1 km casi nadie tendría uno
+RADIO_PROPIO = {"centros_comerciales": 3000}
 
 
 def servicios_por_categoria(barrios: gpd.GeoDataFrame, raw: Path) -> pd.DataFrame:
-    """Número de servicios de cada categoría a menos de 1 km de donde vive la gente."""
+    """Número de sitios de cada categoría a menos de 1 km (o su radio propio) de donde vive la gente."""
     idx = barrios["barrio_id"]
-    zonas = gpd.GeoDataFrame({"barrio_id": idx.to_numpy()}, geometry=_punto(barrios).buffer(RADIO_SERVICIOS).to_numpy(),
-                             crs=CRS_M)
     out = {}
     for cat in SERVICIOS:
         path = raw / "osm" / f"{cat}.geojson"
         if not path.exists():
             print(f"  ! Servicios: falta {path.name}")
             continue
+        zonas = gpd.GeoDataFrame({"barrio_id": idx.to_numpy()}, crs=CRS_M,
+                                 geometry=_punto(barrios).buffer(RADIO_PROPIO.get(cat, RADIO_SERVICIOS)).to_numpy())
         pts = gpd.read_file(path).to_crs(CRS_M)
         j = gpd.sjoin(pts, zonas, predicate="within")
         n = j.groupby("barrio_id").size().reindex(idx).fillna(0)
