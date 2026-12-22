@@ -745,9 +745,10 @@ function initSearch() {
   async function geocode(q, zones, my) {
     const t = state.t, base = { options: zones };
     try {
-      const r = await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`);
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
+      const url = `${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`;
+      const ask = () => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      // Photon es un servicio público y a veces corta: un segundo intento si la búsqueda sigue vigente
+      const j = await ask().catch((e) => { if (my !== seq) throw e; return ask(); });
       if (my !== seq) return;
       const seen = new Set();
       const places = (j.features || []).map((f) => ({ kind: "place", ...placeLabel(f.properties), pt: f.geometry.coordinates }))

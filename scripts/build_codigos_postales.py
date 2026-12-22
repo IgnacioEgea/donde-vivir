@@ -138,7 +138,8 @@ def codigos_geonames(municipios: dict[str, str]) -> set[tuple[str, str]]:
         df = pd.read_csv(z.open("ES.txt"), sep="\t", header=None, dtype="string", usecols=[1, 2, 7, 8],
                          names=range(12))
     df = df[df[1].str.match(CP_MADRID, na=False)]
-    por_nombre = {clave(n): ine for n, ine in municipios.items()}
+    # «Horcajo de la Sierra-Aoslos» también se busca por cada uno de sus pueblos
+    por_nombre = {clave(parte): ine for n, ine in municipios.items() for parte in [n, *re.split(r"-| y ", n)]}
     con_ine = df[df[8].notna()]
     pares = set(zip(con_ine[1], con_ine[8].str.zfill(5)))
     for col in (2, 7):  # localidad y municipio
