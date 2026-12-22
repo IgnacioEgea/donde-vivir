@@ -511,6 +511,7 @@
     "noRail": "Nobody can walk to a train or metro.",
     "mid": "About average: {a}.",
     "placeNote": "These are averages for {z}. {l} may differ.",
-    "or": " or "
+    "or": " or ",
+    "silent": "Almost no noise: less than 1% of residential land is above 65 dB."
   }
 }

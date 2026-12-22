@@ -1074,6 +1074,8 @@ function servicesSection(p) {
 // - «Ideal si…» compara el puesto de la zona con los pesos de cada perfil.
 const GOOD_FROM = 60, BAD_TO = 40, MIN_GAP = 0.05;
 const IDEAL_TOP = 0.2, UNFIT_FROM = 0.6;
+// El criterio que define cada perfil manda: nunca «ideal si quieres gastar poco» con el alquiler en «Lo malo»
+const PROFILE_KEY = { ahorro: "alquiler", sincoche: "transporte", calma: "ruido" };
 let profileRanks;
 function rankIn(weights) {
   const ids = [...state.byId.keys()].filter((id) => !props(id).baja_densidad);
@@ -1087,7 +1089,8 @@ function verdictFor(id) {
 }
 function briefLine(c, good, p) {
   const t = state.t.brief, z = state.transit?.zonas[p.barrio_id], v = p[`${c}_valor`];
-  let s = tpl(t[good ? "pros" : "cons"][c], {
+  const quiet = c === "ruido" && good && v < 0.5; // «solo el 0 %» suena raro
+  let s = tpl(quiet ? t.silent : t[good ? "pros" : "cons"][c], {
     v: fmt(v, DECIMALS[c]), mean: fmt(state.meta.medias?.[c], DECIMALS[c]), e: fmt(rentFor(p), 0), m: state.size });
   if (c === "transporte" && z) {
     const pct = z.tren_a_pie || 0;
@@ -1110,8 +1113,8 @@ function briefHtml(id) {
   if (!p.baja_densidad) {
     profileRanks ??= Object.keys(PROFILES).filter((k) => k !== "equilibrado").map((k) => [k, rankIn(PROFILES[k])]);
     const at = profileRanks.map(([k, r]) => [k, r.get(id)]).sort((a, b) => a[1] - b[1]);
-    const yes = at.filter(([, x]) => x < IDEAL_TOP).slice(0, 2).map(([k]) => t.who[k]);
-    const no = at.filter(([, x]) => x >= UNFIT_FROM).slice(-2).map(([k]) => t.who[k]);
+    const yes = at.filter(([k, x]) => x < IDEAL_TOP && !bad.includes(PROFILE_KEY[k])).slice(0, 2).map(([k]) => t.who[k]);
+    const no = at.filter(([k, x]) => x >= UNFIT_FROM && !good.includes(PROFILE_KEY[k])).slice(-2).map(([k]) => t.who[k]);
     ideal = [yes.length ? tpl(t.ideal, { a: join(yes, t.or) }) : "", no.length ? tpl(t.unfit, { a: join(no, t.or) }) : ""].filter(Boolean).join(" ");
   }
   const list = (cs, ok) => cs.length ? `<h4 class="${ok ? "good" : "bad"}">${esc(ok ? t.good : t.bad)}</h4>

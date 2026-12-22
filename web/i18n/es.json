@@ -511,6 +511,7 @@
     "noRail": "Nadie tiene tren o metro a pie.",
     "mid": "En un punto normal: {a}.",
     "placeNote": "Son datos medios de {z}. {l} puede ser distinta.",
-    "or": " o "
+    "or": " o ",
+    "silent": "Casi sin ruido: menos del 1 % del suelo residencial pasa de 65 dB."
   }
 }
