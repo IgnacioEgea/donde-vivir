@@ -30,17 +30,20 @@ from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
-import requests
 import yaml
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline"))
+from download import download, resolve_ckan  # noqa: E402
+
 ZONAS = ROOT / "web" / "data" / "barrios.geojson"
 OUT = ROOT / "web" / "data" / "codigos-postales.json"
-CALLEJERO = ("https://datos.madrid.es/dataset/213605-0-callejero-oficial-madrid/resource/"
-             "213605-4-callejero-oficial-madrid-csv/download/213605-4-callejero-oficial-madrid-csv.csv")
+# El fichero cambia de nombre en cada actualización: se pide la URL vigente a la API del portal
+CALLEJERO = {"ckan": {"api": "https://datos.madrid.es/api/3/action/package_show",
+                      "paquete": "213605-0-callejero-oficial-madrid",
+                      "recurso": "213605-4-callejero-oficial-madrid-csv"}}
 GEONAMES = "https://download.geonames.org/export/zip/ES.zip"
-HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1"}
 CP_MADRID = re.compile(r"^28\d{3}$")
 MIN_PARTE = 0.03   # una zona con menos del 3 % de las direcciones del código no se lista
 MIN_DIRECCIONES = 3
@@ -58,9 +61,8 @@ FUENTES = [
 
 
 def get(url: str) -> bytes:
-    r = requests.get(url, headers=HEADERS, timeout=300)
-    r.raise_for_status()
-    return r.content
+    with tempfile.TemporaryDirectory() as tmp:
+        return download(url, Path(tmp)).read_bytes()
 
 
 def normaliza_cp(s: pd.Series) -> pd.Series:
@@ -71,7 +73,11 @@ def normaliza_cp(s: pd.Series) -> pd.Series:
 
 def direcciones_capital() -> pd.DataFrame:
     """Portales de la capital: cp, lon, lat."""
-    raw = get(CALLEJERO)
+    urls = resolve_ckan(CALLEJERO)
+    if not urls:
+        raise RuntimeError("el portal del Ayuntamiento no da la URL del callejero")
+    print(f"  · {urls[0]}")
+    raw = get(urls[0])
     try:
         texto = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
