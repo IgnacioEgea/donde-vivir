@@ -39,10 +39,22 @@ COBERTURA_MINIMA_CRITERIO: dict[str, float] = {}
 DENSIDAD_MINIMA = 500  # hab/km² de suelo residencial; por debajo, la zona no entra en el top 5
 
 
+def publicado() -> gpd.GeoDataFrame | None:
+    """Última versión publicada de las zonas (web/data/barrios.geojson), si existe."""
+    path = WEB / "barrios.geojson"
+    return gpd.read_file(path).to_crs(ind.CRS_M) if path.exists() else None
+
+
 def load_barrios() -> gpd.GeoDataFrame:
     shp = next((RAW / "barrios").rglob("*.shp"), None)
     if shp is None:
-        sys.exit("Faltan los barrios: ejecuta antes pipeline/download.py barrios")
+        # El geoportal a veces rechaza la descarga. Los límites no cambian: valen los publicados
+        prev = publicado()
+        if prev is None or "tipo_zona" not in prev:
+            sys.exit("Faltan los barrios: ejecuta antes pipeline/download.py barrios")
+        out = prev.loc[prev["tipo_zona"] == "barrio", ["barrio_id", "nombre", "distrito", "geometry"]].reset_index(drop=True)
+        print(f"Barrios: {len(out)} (límites ya publicados: el geoportal no responde)")
+        return out
     gdf = gpd.read_file(shp)
     code = ind._find_col(gdf, "cod_barrio", "codbarrio", "cod_bar", "codbar", "geocodigo")
     name = ind._find_col(gdf, "nombre", "nombar", "barrio")
@@ -119,6 +131,14 @@ def main() -> int:
                 "transporte": transporte, "verde": verde}
     for k, v in raw_cols.items():
         df[f"{k}_valor"] = agg(v).reindex(df.index).round(2)
+    # El mapa de ruido de la capital es de 2021 y no cambia: si el geoportal no lo sirve,
+    # se mantiene el valor ya publicado de cada barrio, calculado con ese mismo mapa
+    prev = publicado()
+    if prev is not None and "ruido_valor" in prev:
+        falta = df["ruido_valor"].isna() & (df["tipo_zona"] == "barrio")
+        if falta.any():
+            df.loc[falta, "ruido_valor"] = prev.set_index("barrio_id")["ruido_valor"].reindex(df.index[falta])
+            print(f"  · Ruido: {int(falta.sum())} barrios conservan el valor publicado del mapa de 2021")
     df["aire_dist_estacion_m"] = agg(aire_dist).reindex(df.index).round(0)
     serv_z = pd.DataFrame({c: agg(serv[c]).reindex(df.index) for c in serv.columns})
     for c in serv_z.columns:

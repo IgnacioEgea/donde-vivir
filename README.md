@@ -18,12 +18,13 @@ Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipio
 
 - **Elegir qué te importa**: seis criterios con cuatro niveles (nada, poco, bastante, mucho), o empezar por un perfil (ahorrar, familia, sin coche, tranquilidad…).
 - **Responder a una pregunta y ya**: la bienvenida pide hasta tres prioridades y pone los pesos por ti.
-- **Filtrar por alquiler máximo** (según el tamaño del piso) y por ámbito: toda la Comunidad, la capital u otros municipios.
+- **Poner tu presupuesto de alquiler** y ver cuántos metros te da en cada zona (el barrio de Salamanca frente a Colmenarejo, por ejemplo), y buscar en toda la Comunidad, la capital u otros municipios.
 - **Ver el mapa recolorearse** al momento, por quintiles de encaje, con tus 5 barrios numerados. Las zonas casi sin viviendas (< 500 hab/km²) aparecen rayadas y no entran en el top 5.
 - **Buscar tu código postal**: enseña qué barrios o municipios reparte y los marca en el mapa.
 - **Buscar tu calle** (con [Photon](https://photon.komoot.io), sobre OpenStreetMap) o usar tu ubicación: pone un pin y abre la ficha de la zona donde cae.
 - **Abrir la ficha de un barrio**: nota de 0 a 100, puesto, y el valor real de cada criterio frente a la media de Madrid.
-- **Colorear el mapa por un solo criterio** (alquiler en €/m², NO₂, ruido…) con sus valores reales en la leyenda.
+- **Elegir una o varias categorías sobre el mapa** y ver al momento las 5 mejores zonas, ampliables a 30. Transporte y servicios se abren por partes: metro, Cercanías, colegios, restaurantes…
+- **Saber cómo te mueves y qué tienes a pie**: líneas, estaciones, conexiones directas con los intercambiadores y servicios y ocio de cada zona.
 - **Ver por qué un barrio tiene su nota**: una barra apilada con un color por criterio enseña cuántos puntos aporta cada uno con tus pesos.
 - **Explorar los tipos de barrio** (k-means sobre los seis criterios) y los barrios más parecidos a cada uno.
 - **Cruzar encaje y un criterio** en un gráfico de dispersión enlazado al mapa.
@@ -46,7 +47,7 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 - **Por secciones censales.** Cada indicador se calcula en las 4.417 secciones censales de la Comunidad y se agrega a cada barrio o municipio con una media ponderada por población (INE), para que describa dónde vive la gente y no el término entero.
 - **Datos estáticos precalculados.** Python une todas las fuentes una sola vez; la web es estática (sin servidor) y calcula la puntuación en el navegador.
 - **Un indicador por criterio**, llevado a una escala de 0 a 100 (100 = mejor) tras recortar los valores extremos a los percentiles 5 y 95.
-- **Puntuación** = media ponderada con la importancia que elige cada persona (0 a 3). La misma fórmula está en `pipeline/normalize.py` y en `web/app.js`.
+- **Puntuación** = (Σ peso·√nota / Σ peso)², con la importancia que elige cada persona (0 a 3). Castiga los puntos flacos: con una media normal, sitios sin apenas transporte ni servicios salían arriba solo por aire y verde. La misma fórmula está en `pipeline/normalize.py` y en `web/app.js`.
 
 | Criterio | Indicador | Fuente |
 |---|---|---|
@@ -54,8 +55,8 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 | Aire | Media anual de NO₂ interpolada (IDW) entre estaciones | Ayuntamiento de Madrid y Red de la Comunidad |
 | Transporte | Salidas por hora en hora punta de paradas a < 500 m (bus) o < 800 m (metro, metro ligero, cercanías) del suelo residencial | GTFS del CRTM y EMT |
 | Ruido | % de suelo residencial con Lden ≥ 65 dB | MER 2021 del Ayuntamiento; fuera de la capital, MER del MITECO de carreteras, ferrocarriles y aeropuertos (paso manual) |
-| Zonas verdes | m² de parque por habitante (dentro o a < 300 m) | OpenStreetMap + INE |
-| Servicios | Supermercados, farmacias, centros de salud, colegios y mercados a < 1 km de casa | OpenStreetMap |
+| Zonas verdes | % de parque, bosque y monte en el kilómetro que rodea la casa | OpenStreetMap |
+| Ocio y servicios | Día a día (súper, farmacia, salud, colegios, infantiles, mercados) y ocio (restaurantes, bares, cultura, deporte) a < 1 km de casa; centros comerciales a < 3 km | OpenStreetMap |
 
 Los **códigos postales** (`scripts/build_codigos_postales.py` → `web/data/codigos-postales.json`) salen del callejero oficial del Ayuntamiento en la capital y de GeoNames, contrastado con OpenStreetMap, en el resto. Tienen su propio flujo en Actions porque casi nunca cambian.
 

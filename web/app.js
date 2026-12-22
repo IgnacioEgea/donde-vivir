@@ -19,9 +19,15 @@ const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const AIR_FAR_M = 2000; // a partir de aquí la ficha avisa de que el aire es poco fiable
 const MAX_COMPARE = 3;
 // Filtro de alquiler: importe mensual de un piso de `size` m². En BUDGET_MAX no hay límite
-const BUDGET_MIN = 300, BUDGET_MAX = 1600, BUDGET_STEP = 50;
+const BUDGET_MIN = 300, BUDGET_MAX = 2500, BUDGET_STEP = 50;
 const SIZES = [40, 55, 70, 90, 110], SIZE_DEFAULT = 70;
 const WHERE = ["all", "capital", "muni"];
+const TOP = 5, TOP_MORE = 30; // puestos que enseña el panel, plegado y desplegado
+// Qué hay dentro de transporte y de ocio y servicios: se puede ver cada parte por separado
+const MODES = ["cercanias", "metro", "ligero", "bus", "interurbano"];
+const DAILY = ["supermercados", "farmacias", "centros_salud", "colegios", "guarderias", "mercados"];
+const LEISURE = ["restaurantes", "bares_cafes", "cultura", "deporte", "centros_comerciales"];
+const PARTS = { transporte: MODES, servicios: [...DAILY, ...LEISURE] };
 // Tipos de barrio (k-means): paleta categórica validada (orden fijo, no se recicla)
 const TIPO_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
 const TIPO_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
@@ -34,7 +40,12 @@ const state = {
   t: null, data: null, meta: null, distritos: null,
   byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
-  view: "score", // "score" = encaje; o un criterio para colorear el mapa con su valor real
+  view: "score", // qué colorea el mapa: "score" (encaje), un criterio, "multi" (varios) o "tipo"
+  picks: [], // criterios elegidos sobre el mapa: 0 → encaje, 1 → ese criterio, 2 o más → "multi"
+  part: "", // con transporte o servicios elegidos, solo una parte (metro, colegios…)
+  list: [], expanded: false, // ranking que se ve en el panel y si enseña 30
+  calc: ["d:Salamanca", "m28044"], // zonas de la calculadora de presupuesto
+  transit: null, // líneas, estaciones y conexiones de cada zona (data/transporte.json)
   budget: null, size: SIZE_DEFAULT, where: "all", // filtros
   cps: null, zoneCps: new Map(), cpShown: [], // código postal → zonas, zona → códigos, zonas marcadas
   scatterX: "alquiler", // eje X del gráfico de dispersión
@@ -49,41 +60,71 @@ const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValu
 const isDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
 // Rampa de 5 tonos: azul para el encaje y el color propio de cada criterio para sus valores
-const ramp = (view = "score") => [1, 2, 3, 4, 5].map((i) => cssVar(view === "score" ? `--s${i}` : `--${view}-${i}`));
+const ramp = (view = "score") => [1, 2, 3, 4, 5].map((i) => cssVar(view === "score" || view === "multi" ? `--s${i}` : `--${view}-${i}`));
 const props = (id) => state.byId.get(id).properties;
 const tpl = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
 // ------------------------------------------------------------------ cálculo
-// Misma fórmula que pipeline/normalize.py → score()
+// Misma fórmula que pipeline/normalize.py → score(): (Σ w·√n / Σ w)². Promediar raíces castiga los
+// puntos flacos: una zona con el mejor aire y sin transporte ni servicios no llega arriba.
 export function score(p, weights) {
   let w = CRITERIA.map((c) => weights[c] || 0);
   if (w.every((x) => x === 0)) w = w.map(() => 1);
   let num = 0, den = 0;
   CRITERIA.forEach((c, i) => {
     const v = p[`${c}_norm`];
-    if (v != null && !Number.isNaN(v)) { num += v * w[i]; den += w[i]; }
+    if (v != null && !Number.isNaN(v)) { num += Math.sqrt(v) * w[i]; den += w[i]; }
   });
-  return den ? Math.round((num / den) * 10) / 10 : null;
+  return den ? Math.round((num / den) ** 2 * 10) / 10 : null;
 }
 
-// Qué aporta cada criterio a la nota: la nota es Σ w·n / Σ w, así que cada uno suma w·n / Σ w puntos
-// (y deja de sumar w·(100 − n) / Σ w). Misma regla que score(): sin pesos, todos cuentan igual.
-function contributions(p) {
-  let ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : state.weights[c] || 0]));
-  if (CRITERIA.every((c) => !state.weights[c])) ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : 1]));
+// Qué aporta cada criterio a la nota. Con R = Σ w·√n / Σ w, la nota es R², así que cada criterio suma
+// R · w·√n / Σ w puntos (y deja de sumar en proporción a w·(10 − √n)).
+function contributions(p, weights = state.weights) {
+  const none = CRITERIA.every((c) => !weights[c]);
+  const ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : none ? 1 : weights[c] || 0]));
   const W = Object.values(ws).reduce((a, b) => a + b, 0) || 1;
+  const root = (c) => Math.sqrt(p[`${c}_norm`] ?? 0);
+  const R = CRITERIA.reduce((a, c) => a + ws[c] * root(c), 0) / W;
   return {
     active: CRITERIA.filter((c) => ws[c] > 0),
-    adds: (c) => ws[c] * (p[`${c}_norm`] ?? 0) / W,
-    misses: (c) => ws[c] * (100 - (p[`${c}_norm`] ?? 0)) / W,
+    adds: (c) => R * ws[c] * root(c) / W,
+    misses: (c) => ws[c] * (10 - root(c)) / W,
   };
 }
 // La nota como barra apilada: un color por criterio, y el largo total es la nota
-function stackBar(id) {
-  const { active, adds } = contributions(props(id));
+function stackBar(id, weights) {
+  const { active, adds } = contributions(props(id), weights);
   const txt = active.map((c) => `${state.t.criteria[c].name} ${fmt(adds(c), 0)}`).join(" · ");
   return `<span class="stack" role="img" aria-label="${esc(txt)}" title="${esc(txt)}">${
     active.map((c) => `<i data-k="${c}" style="width:${adds(c).toFixed(1)}%"></i>`).join("")}</span>`;
+}
+
+// ------------------------------------------------------------------ categorías elegidas
+const pickWeights = () => Object.fromEntries(CRITERIA.map((c) => [c, state.picks.includes(c) ? 1 : 0]));
+// Nota combinada de las categorías elegidas (todas cuentan igual); sin dato en alguna, no hay nota
+const mixScore = (p) => state.picks.some((c) => p[`${c}_norm`] == null) ? null : score(p, pickWeights());
+function partValue(p, part) {
+  if (MODES.includes(part)) return state.transit ? state.transit.zonas[p.barrio_id]?.salidas?.[part] ?? 0 : null;
+  return p[`serv_${part}`] ?? null;
+}
+const isPart = (view = state.view) => !!state.part && PARTS[view]?.includes(state.part);
+const viewUnit = () => !isPart() ? state.t.criteria[state.view]?.unit
+  : state.view === "transporte" ? state.t.partUnitTransit : state.part === "centros_comerciales" ? state.t.partUnitMall : state.t.partUnit;
+const viewName = () => isPart() ? state.t.parts[state.part] : state.t.criteria[state.view]?.name;
+const viewDecimals = () => isPart() ? 1 : DECIMALS[state.view];
+function setPicks(picks) {
+  state.picks = CRITERIA.filter((c) => picks.includes(c));
+  state.view = state.picks.length > 1 ? "multi" : state.picks[0] || "score";
+  if (!isPart()) state.part = "";
+}
+// Las zonas del panel, de mejor a peor en lo que enseña el mapa. Los empates (muchos sitios sin
+// nada de ruido, por ejemplo) se resuelven con el encaje, que ya ordena state.eligible.
+function rankView() {
+  if (state.view === "score" || state.view === "tipo") { state.list = state.eligible; return; }
+  const sign = state.view === "multi" || HIGHER_IS_BETTER[state.view] ? -1 : 1;
+  state.list = state.eligible.map((id, i) => [id, viewValue(id), i]).filter(([, v]) => v != null && !(isPart() && v === 0))
+    .sort((a, b) => sign * (a[1] - b[1]) || a[2] - b[2]).map(([id]) => id);
 }
 
 // ------------------------------------------------------------------ filtros
@@ -103,11 +144,13 @@ function recompute() {
   state.ranking = [...state.scores.entries()].filter(([, s]) => s != null)
     .sort((a, b) => b[1] - a[1]).map(([id]) => id);
   state.eligible = state.ranking.filter((id) => !props(id).baja_densidad && !filteredOut(props(id)));
+  rankView();
 }
 
 // Valor que colorea el mapa: el encaje o el valor real del criterio elegido
 const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id)
-  : view === "tipo" ? props(id).tipo : props(id)[`${view}_valor`];
+  : view === "tipo" ? props(id).tipo : view === "multi" ? mixScore(props(id))
+  : isPart(view) ? partValue(props(id), state.part) : props(id)[`${view}_valor`];
 const hasTipos = () => Array.isArray(state.meta?.tipos) && state.meta.tipos.length > 0;
 
 // Nombre de un tipo a partir de su centroide: sus dos puntos fuertes (≥ 60) y flojos (≤ 30)
@@ -127,7 +170,7 @@ function tipoName(j) {
   return txt.charAt(0).toUpperCase() + txt.slice(1);
 }
 // En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte
-const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp(view).reverse() : ramp(view);
+const viewRamp = (view = state.view) => CRITERIA.includes(view) && !HIGHER_IS_BETTER[view] ? ramp(view).reverse() : ramp(view);
 
 // Cortes por quintiles del valor actual → 5 clases de color
 function breaks(view = state.view) {
@@ -159,7 +202,9 @@ function readHash() {
   const c = (h.get("c") || "").split(",").filter((id) => state.byId.has(id)).slice(0, MAX_COMPARE);
   state.compare = c;
   const v = h.get("v");
-  state.view = CRITERIA.includes(v) || v === "tipo" ? v : "score";
+  state.part = h.get("s") || "";
+  setPicks((v || "").split(","));
+  if (v === "tipo") state.view = "tipo";
   const eur = Number(h.get("p"));
   state.budget = eur >= BUDGET_MIN && eur < BUDGET_MAX ? eur : null;
   state.size = SIZES.includes(Number(h.get("m"))) ? Number(h.get("m")) : SIZE_DEFAULT;
@@ -172,7 +217,8 @@ function writeHash() {
   h.set("w", CRITERIA.map((c) => state.weights[c]).join(""));
   if (state.selected) h.set("b", state.selected);
   if (state.compare.length) h.set("c", state.compare.join(","));
-  if (state.view !== "score") h.set("v", state.view);
+  if (state.view !== "score") h.set("v", state.view === "tipo" ? "tipo" : state.picks.join(","));
+  if (isPart()) h.set("s", state.part);
   if (state.budget != null) h.set("p", state.budget);
   if (state.size !== SIZE_DEFAULT) h.set("m", state.size);
   if (state.where !== "all") h.set("z", state.where);
@@ -181,7 +227,24 @@ function writeHash() {
 
 // ------------------------------------------------------------------ mapa
 let map;
-const labelBefore = () => map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+// Las zonas van encima de calles y vías del mapa base y debajo de sus nombres
+function labelBefore() {
+  const ls = map.getStyle().layers;
+  const last = ls.findLastIndex((l) => l["source-layer"] === "transportation" && l.type !== "symbol");
+  return ls.slice(last + 1).find((l) => l.type === "symbol")?.id;
+}
+// Nombres de pueblos, barrios y calles: blancos con borde negro, legibles sobre cualquier color
+function styleLabels() {
+  for (const l of map.getStyle().layers) {
+    // Los números de carretera ya van dentro de su propio cartel
+    if (l.type !== "symbol" || !l.layout?.["text-field"] || /shield/.test(l.id)) continue;
+    map.setPaintProperty(l.id, "text-color", "#ffffff");
+    map.setPaintProperty(l.id, "text-halo-color", "#000000");
+    map.setPaintProperty(l.id, "text-halo-width", l["source-layer"] === "place" ? 1.8 : 1.4);
+    map.setPaintProperty(l.id, "text-halo-blur", 0);
+    map.setPaintProperty(l.id, "text-opacity", 1);
+  }
+}
 
 const blankStyle = () => ({
   version: 8, sources: {},
@@ -274,7 +337,7 @@ function addLayers() {
   if (state.distritos) map.addSource("distritos", { type: "geojson", data: state.distritos });
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage(), { pixelRatio: 2 });
 
-  // Los barrios van sobre calles y edificios (semitransparentes) y bajo los nombres del mapa base
+  styleLabels();
   const under = labelBefore(), over = labelBefore();
   map.addLayer({ id: "barrios-fill", type: "fill", source: "barrios",
     filter: ["!=", ["get", "baja_densidad"], true],
@@ -304,14 +367,16 @@ function addLayers() {
     const f = e.features[0];
     setHover(f.id);
     const p = props(f.id), v = viewValue(f.id), crit = state.t.criteria[state.view], isTipo = state.view === "tipo";
+    const rent = state.budget != null && p.alquiler_valor ? tpl(state.t.budgetM2, { m: fmt(state.budget / p.alquiler_valor, 0) }) : "";
     tip.hidden = false;
     tip.style.transform = `translate(${e.point.x + 14}px, ${e.point.y + 14}px)`;
     tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
       <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
       ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
-        ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
+        ? `${v == null ? "–" : fmt(v, viewDecimals())}<small>${esc(viewUnit())}</small>`
         : fmt(v, 0)}</span>`}
-      ${state.view === "score" && v != null ? stackBar(f.id) : ""}
+      ${state.view === "score" && v != null ? stackBar(f.id) : state.view === "multi" && v != null ? stackBar(f.id, pickWeights()) : ""}
+      ${rent ? `<span class="tooltip__out">${esc(rent)}</span>` : ""}
       ${filteredOut(p) ? `<span class="tooltip__out">${esc(state.t[filteredOut(p)])}</span>` : ""}`;
     map.getCanvas().style.cursor = "pointer";
   });
@@ -355,9 +420,8 @@ function setHover(id) {
 let markers = [];
 function renderMarkers() {
   markers.forEach((m) => m.remove());
-  // Los números del top 5 solo tienen sentido coloreando por encaje
-  if (state.view !== "score") { markers = []; return; }
-  markers = state.eligible.slice(0, 5).map((id, i) => {
+  if (state.view === "tipo") { markers = []; return; } // los tipos no tienen orden
+  markers = state.list.slice(0, TOP).map((id, i) => {
     const p = props(id);
     const el = document.createElement("button");
     el.type = "button";
@@ -427,24 +491,59 @@ function renderWeights() {
   };
 }
 
+// Lo que se enseña de una zona en el panel: valor grande, unidad y barra
+function rowValue(id) {
+  const p = props(id), v = viewValue(id);
+  if (state.view === "score" || state.view === "tipo") return { val: fmt(state.scores.get(id), 0), bar: stackBar(id) };
+  if (state.view === "multi") return { val: fmt(v, 0), bar: stackBar(id, pickWeights()) };
+  const best = viewValue(state.list[0]) || 1;
+  const w = isPart() ? v / best * 100 : p[`${state.view}_norm`];
+  return { val: fmt(v, viewDecimals()),
+    bar: `<span class="stack" aria-hidden="true"><i data-k="${state.view}" style="width:${Math.max(2, w ?? 0).toFixed(1)}%"></i></span>` };
+}
 function renderTop5() {
-  const ol = $("#top5"), t = state.t;
-  $("#top5-note").textContent = t.top5Note;
-  $("#top5-note").hidden = !state.eligible.length;
-  if (!state.eligible.length) {
+  const ol = $("#top5"), t = state.t, view = state.view, n = state.list.length;
+  const shown = state.list.slice(0, state.expanded ? TOP_MORE : TOP);
+  const crits = CRITERIA.includes(view) || view === "multi" ? state.picks : [];
+  $("#results-title").innerHTML = crits.length
+    ? `<span class="results__icons">${crits.map((c) => `<span class="k-icon k-icon--sm" data-k="${c}">${icon(c, 14)}</span>`).join("")}</span>
+       <span>${esc(tpl(t.topTitle, { n: shown.length || TOP }))}<small>${esc(crits.length > 1 ? crits.map((c) => t.criteria[c].short).join(" + ") : `${viewName()} · ${viewUnit()}`)}</small></span>`
+    : esc(state.expanded ? t.topMine : t.top5);
+  // Transporte y servicios se pueden abrir por partes: metro, cercanías, colegios, restaurantes…
+  const parts = (PARTS[view] || []).filter((x) => MODES.includes(x) ? state.transit : [...state.byId.values()].some((f) => f.properties[`serv_${x}`] > 0));
+  $("#results-parts").innerHTML = parts.length ? [["", t.partsAll[view]], ...parts.map((x) => [x, t.parts[x]])].map(([v, l]) =>
+    `<button type="button" class="chip" data-part="${v}" aria-pressed="${state.part === v}">${esc(l)}</button>`).join("") : "";
+  $("#results-parts").hidden = !parts.length;
+  $("#results-parts").dataset.k = view;
+  const where = $("#results-where");
+  where.innerHTML = WHERE.map((w) => `<option value="${w}" ${w === state.where ? "selected" : ""}>${esc(t.where[w])}</option>`).join("");
+  where.setAttribute("aria-label", t.filterWhere);
+
+  $("#top5-note").textContent = view === "multi" ? t.multiNote : crits.length ? t.singleNote : t.top5Note;
+  $("#top5-note").hidden = !n;
+  const more = $("#top5-more");
+  more.hidden = n <= TOP;
+  more.textContent = state.expanded ? t.showLess : tpl(t.showMore, { n: Math.min(TOP_MORE, n) });
+  more.setAttribute("aria-expanded", state.expanded);
+  ol.classList.toggle("is-long", state.expanded);
+  if (!n) {
     ol.innerHTML = `<li class="top5__empty">${esc(t.noResults)}
       <button type="button" class="btn" data-clear>${esc(t.clearFilters)}</button></li>`;
   } else {
-    ol.innerHTML = state.eligible.slice(0, 5).map((id, i) => {
-      const p = props(id), s = state.scores.get(id);
+    ol.innerHTML = shown.map((id, i) => {
+      const p = props(id), { val, bar } = rowValue(id);
+      const m2 = state.budget != null && p.alquiler_valor ? `<span class="dist m2">${esc(tpl(t.budgetM2, { m: fmt(state.budget / p.alquiler_valor, 0) }))}</span>` : "";
       return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
         <span class="rank">${i + 1}</span>
-        <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span></span>
-        <span class="val">${fmt(s, 0)}</span>
-        ${stackBar(id)}
+        <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span>${m2}</span>
+        <span class="val">${val}</span>
+        ${bar}
       </button></li>`;
     }).join("");
   }
+  // Pasar por una fila resalta la zona en el mapa
+  ol.onmouseover = (e) => { const b = e.target.closest("button[data-id]"); if (b && map?.getSource("barrios")) setHover(b.dataset.id); };
+  ol.onmouseleave = () => { if (map?.getSource("barrios")) setHover(null); };
   ol.onclick = (e) => {
     if (e.target.closest("[data-clear]")) { clearFilters(); return; }
     const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id, true);
@@ -455,52 +554,100 @@ function renderTop5() {
 // En móvil las 5 zonas quedan fuera de la pantalla al tocar los pesos: una barra fija enseña la primera
 let resultsVisible = true;
 function renderTopbar() {
-  const bar = $("#topbar"), first = state.eligible[0];
+  const bar = $("#topbar"), first = state.list[0];
   bar.hidden = !isMobile() || resultsVisible || !first || state.selected != null || state.compare.length > 0;
   if (bar.hidden) return;
   bar.innerHTML = `<span class="topbar__txt">${esc(tpl(state.t.topbar, { z: props(first).nombre }))}</span>
-    <b>${fmt(state.scores.get(first), 0)}</b><span class="topbar__go">${esc(state.t.topbarSee)}</span>`;
+    <b>${rowValue(first).val}</b><span class="topbar__go">${esc(state.t.topbarSee)}</span>`;
 }
 
+// Zonas que se pueden elegir en la calculadora: un distrito entero («d:Salamanca»), un barrio o un municipio
+function calcZone(key) {
+  if (state.byId.has(key)) return { name: props(key).nombre, eur: props(key).alquiler_valor };
+  const name = key.slice(2);
+  const ps = state.data.features.map((f) => f.properties).filter((p) => p.distrito === name && p.alquiler_valor != null);
+  const pop = ps.reduce((a, p) => a + p.poblacion, 0);
+  return pop ? { name, eur: ps.reduce((a, p) => a + p.alquiler_valor * p.poblacion, 0) / pop } : null;
+}
+function calcOptions(sel) {
+  const t = state.t, all = state.data.features.map((f) => f.properties).filter((p) => p.alquiler_valor != null);
+  const byName = (a, b) => a[1].localeCompare(b[1], "es");
+  const group = (label, xs) => `<optgroup label="${esc(label)}">${xs.sort(byName).map(([v, n]) =>
+    `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`;
+  const muni = all.filter((p) => p.tipo_zona === "municipio"), barrios = all.filter((p) => p.tipo_zona !== "municipio");
+  return group(t.calcDistricts, [...new Set(barrios.map((p) => p.distrito).filter(Boolean))].map((d) => [`d:${d}`, d]))
+    + group(t.calcMuni, muni.map((p) => [p.barrio_id, p.nombre]))
+    + group(t.calcBarrios, barrios.map((p) => [p.barrio_id, p.nombre]));
+}
 function renderFilters() {
   const t = state.t, box = $("#filters");
   box.innerHTML = `
-    <div class="seg seg--3" role="radiogroup" aria-label="${esc(t.filterWhere)}">${WHERE.map((w) =>
-      `<button type="button" role="radio" data-w="${w}" aria-checked="${state.where === w}" tabindex="${state.where === w ? 0 : -1}">${esc(t.where[w])}</button>`).join("")}</div>
     <div class="budget" data-k="alquiler">
-      <div class="budget__head"><label for="budget">${esc(t.budget)}</label><output id="budget-out" for="budget"></output></div>
-      <input type="range" id="budget" min="${BUDGET_MIN}" max="${BUDGET_MAX}" step="${BUDGET_STEP}" value="${state.budget ?? BUDGET_MAX}">
+      <div class="budget__head"><label for="budget-eur">${esc(t.budget)}</label>
+        <span class="budget__eur"><input type="number" id="budget-eur" inputmode="numeric" min="${BUDGET_MIN}" max="${BUDGET_MAX}" step="${BUDGET_STEP}"
+          placeholder="${esc(t.budgetAny)}" value="${state.budget ?? ""}"><span>${esc(t.budgetUnit)}</span></span></div>
+      <input type="range" id="budget" aria-label="${esc(t.budget)}" min="${BUDGET_MIN}" max="${BUDGET_MAX}" step="${BUDGET_STEP}" value="${state.budget ?? BUDGET_MAX}">
       <div class="budget__foot"><label for="budget-size">${esc(t.budgetSize)}</label>
         <select id="budget-size" class="select">${SIZES.map((m) => `<option value="${m}" ${m === state.size ? "selected" : ""}>${m} m²</option>`).join("")}</select></div>
+      <p class="budget__fit" id="filters-note" role="status"></p>
+      <div class="calc" id="calc"></div>
+      <p class="fine">${esc(t.budgetNote)}</p>
     </div>
-    <p class="fine" id="filters-note"></p>`;
-  const range = $("#budget");
-  range.oninput = () => { const v = Number(range.value); state.budget = v >= BUDGET_MAX ? null : v; update(); };
-  $("#budget-size").onchange = (e) => { state.size = Number(e.target.value); update(); };
-  const setWhere = (b) => {
-    state.where = b.dataset.w;
-    box.querySelectorAll("[data-w]").forEach((x) => { x.setAttribute("aria-checked", x === b); x.tabIndex = x === b ? 0 : -1; });
+    <div class="seg seg--3" role="radiogroup" aria-label="${esc(t.filterWhere)}">${WHERE.map((w) =>
+      `<button type="button" role="radio" data-w="${w}">${esc(t.where[w])}</button>`).join("")}</div>`;
+  const range = $("#budget"), eur = $("#budget-eur");
+  range.oninput = () => { const v = Number(range.value); state.budget = v >= BUDGET_MAX ? null : v; eur.value = state.budget ?? ""; update(); };
+  eur.oninput = () => {
+    const v = Math.round(Number(eur.value));
+    // A medio escribir («9» de 900) todavía no es un presupuesto
+    state.budget = v >= BUDGET_MIN && v < BUDGET_MAX ? v : null;
+    range.value = state.budget ?? BUDGET_MAX;
     update();
-    // El mapa encuadra el ámbito elegido
-    if (state.selected == null) fitZones([...state.byId.keys()].filter((id) => filteredOut(props(id)) !== "outWhere"));
   };
-  const seg = box.firstElementChild;
-  seg.onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) setWhere(b); };
+  $("#budget-size").onchange = (e) => { state.size = Number(e.target.value); update(); };
+  $("#calc").onchange = (e) => {
+    const i = e.target.dataset?.calc;
+    if (i == null) return;
+    state.calc[i] = e.target.value; markFilters();
+    $("#calc").querySelector(`[data-calc="${i}"]`).focus();
+  };
+  const seg = box.querySelector(".seg");
+  seg.onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) setWhere(b.dataset.w); };
   seg.onkeydown = (e) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest("[data-w]");
     if (!step || !b) return;
     e.preventDefault();
     const nb = seg.children[Math.min(WHERE.length - 1, Math.max(0, WHERE.indexOf(b.dataset.w) + step))];
-    nb.focus(); setWhere(nb);
+    nb.focus(); setWhere(nb.dataset.w);
   };
 }
+function setWhere(w) {
+  state.where = w; update();
+  // El mapa encuadra el ámbito elegido
+  if (state.selected == null) fitZones([...state.byId.keys()].filter((id) => filteredOut(props(id)) !== "outWhere"));
+}
 function markFilters() {
-  const t = state.t, range = $("#budget"), txt = state.budget == null ? t.budgetAny : tpl(t.budgetValue, { e: fmt(state.budget, 0) });
-  $("#budget-out").textContent = txt;
-  range.setAttribute("aria-valuetext", txt);
+  const t = state.t, range = $("#budget");
+  range.setAttribute("aria-valuetext", state.budget == null ? t.budgetAny : tpl(t.budgetValue, { e: fmt(state.budget, 0) }));
   range.style.setProperty("--pct", `${((state.budget ?? BUDGET_MAX) - BUDGET_MIN) / (BUDGET_MAX - BUDGET_MIN) * 100}%`);
-  const total = state.ranking.filter((id) => !props(id).baja_densidad).length;
-  $("#filters-note").textContent = [hasFilters() ? tpl(t.budgetFit, { n: state.eligible.length, total }) : "", state.budget != null ? t.budgetNote : ""].join(" ").trim();
+  document.querySelectorAll("#filters [data-w]").forEach((x) => {
+    x.setAttribute("aria-checked", x.dataset.w === state.where); x.tabIndex = x.dataset.w === state.where ? 0 : -1;
+  });
+  const total = state.ranking.filter((id) => !props(id).baja_densidad && filteredOut(props(id)) !== "outWhere").length;
+  $("#filters-note").textContent = state.budget == null ? t.budgetAsk
+    : tpl(t.budgetFit, { e: fmt(state.budget, 0), m: state.size, n: state.eligible.length, total });
+  // Lo mismo en dos zonas: cuántos metros da el presupuesto (o cuánto cuesta el piso si aún no hay)
+  const rows = state.calc.map((k) => calcZone(k));
+  const size = (z) => state.budget / z.eur, price = (z) => z.eur * state.size;
+  const max = Math.max(...rows.filter((z) => z?.eur).map(state.budget == null ? price : size), 1);
+  $("#calc").innerHTML = rows.map((z, i) => {
+    const v = z?.eur ? (state.budget == null ? price(z) : size(z)) : null, rent = z?.eur ? fmt(Math.round(price(z) / 10) * 10, 0) : "";
+    return `<div class="calc__row">
+      <select class="select" data-calc="${i}" aria-label="${esc(tpl(t.calcZone, { n: i + 1 }))}">${calcOptions(state.calc[i])}</select>
+      <b>${v == null ? esc(t.noData) : state.budget == null ? `${rent} €` : `${fmt(v, 0)} m²`}</b>
+      <span class="stack" aria-hidden="true"><i style="width:${v == null ? 0 : (v / max * 100).toFixed(1)}%"></i></span>
+      <small>${v == null ? "" : esc(tpl(state.budget == null ? t.calcPrice : t.calcRent, { e: rent, m: state.size, u: fmt(z.eur, 1) }))}</small></div>`;
+  }).join("");
 }
 function clearFilters() { state.budget = null; state.where = "all"; renderFilters(); update(); }
 
@@ -516,7 +663,8 @@ function renderLegend() {
       <p class="legend__note">${esc(t.tiposNote)}</p>`;
     return;
   }
-  $(".legend__title").innerHTML = crit ? `<span class="k-icon k-icon--sm" data-k="${view}">${icon(view, 13)}</span><span>${esc(crit.name)}<small>${esc(crit.unit)}</small></span>` : esc(t.legend);
+  $(".legend__title").innerHTML = crit ? `<span class="k-icon k-icon--sm" data-k="${view}">${icon(view, 13)}</span><span>${esc(viewName())}<small>${esc(viewUnit())}</small></span>`
+    : esc(view === "multi" ? state.picks.map((c) => t.criteria[c].short).join(" + ") : t.legend);
   $(".legend__ramp").innerHTML = viewRamp().map((c) => `<span style="background:${c}"></span>`).join("");
   const ends = $(".legend__ends");
   if (!crit) {
@@ -524,7 +672,7 @@ function renderLegend() {
     return;
   }
   // Cortes reales bajo la rampa: el lector ve qué valores hay detrás de cada color
-  const b = breaks(), d = DECIMALS[view];
+  const b = breaks(), d = viewDecimals();
   ends.innerHTML = `<span class="legend__ticks">${b.map((x) => `<span>${fmt(x, d)}</span>`).join("")}</span>
     <span class="legend__dir"><span>${esc(HIGHER_IS_BETTER[view] ? t.legendWorse : t.legendBetter)}</span><span>${esc(HIGHER_IS_BETTER[view] ? t.legendBetter : t.legendWorse)}</span></span>`;
 }
@@ -533,20 +681,30 @@ function renderViews() {
   const box = $("#views"), t = state.t;
   box.setAttribute("aria-label", t.viewLabel);
   const views = ["score", ...CRITERIA, ...(hasTipos() ? ["tipo"] : [])];
-  if (state.view !== "score" && state.view !== "tipo") state.scatterX = state.view; // el gráfico sigue al mapa
+  if (state.picks.length) state.scatterX = state.picks.at(-1); // el gráfico sigue al mapa
   const label = (v) => v === "score" ? t.viewScore : v === "tipo" ? t.viewTipos : t.criteria[v].short;
-  box.innerHTML = views.map((v) => `<button type="button" role="radio" data-v="${v}"
-    class="${v === "tipo" ? "views__tipo" : ""}" data-k="${v}" aria-checked="${state.view === v}">${icon(v, 15)}${esc(label(v))}</button>`).join("");
+  box.innerHTML = views.map((v) => `<button type="button" data-v="${v}"
+    class="${v === "tipo" ? "views__tipo" : ""}" data-k="${v}" aria-pressed="${state.view === v || (state.view !== "tipo" && state.picks.includes(v))}">${icon(v, 15)}${esc(label(v))}</button>`).join("");
   box.onclick = (e) => {
     const b = e.target.closest("button[data-v]");
-    if (!b || b.dataset.v === state.view) return;
-    state.view = b.dataset.v;
-    box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
-    if (CRITERIA.includes(state.view)) { state.scatterX = state.view; renderScatter(); }
-    paint(); writeHash();
+    if (!b) return;
+    const v = b.dataset.v;
+    // Las categorías se suman y se quitan; «Encaje» y «Tipos de zona» van solos
+    if (v === "tipo") { state.picks = []; state.part = ""; state.view = "tipo"; }
+    else setPicks(v === "score" ? [] : state.picks.includes(v) ? state.picks.filter((c) => c !== v) : [...state.picks, v]);
+    showView();
+    box.querySelector(`[data-v="${v}"]`)?.focus({ preventScroll: true });
   };
-  const on = box.querySelector('[aria-checked="true"]');
+  const on = box.querySelector('[aria-pressed="true"]');
   if (on) box.scrollLeft = on.offsetLeft - 8; // en móvil el selector se desplaza: que se vea el activo
+}
+
+// Cambia lo que enseñan el mapa y el panel de la derecha (que se abre, aunque estuviera plegado)
+function showView() {
+  if (state.selected != null) select(null);
+  rankView();
+  renderViews(); paint(); renderTop5(); renderScatter(); writeHash();
+  openResults(true);
 }
 
 // ------------------------------------------------------------------ dispersión (enlazada al mapa)
@@ -834,6 +992,43 @@ function weightDots(w) {
     [1, 2, 3].map((i) => `<i class="${i <= w ? "on" : ""}"></i>`).join("")}</span>`;
 }
 
+// Cómo te mueves: conexiones directas, estaciones y líneas de cada modo
+// Texto claro u oscuro según el color oficial de la línea
+function lineChip(mode, line) {
+  const col = state.transit.colores[mode]?.[line];
+  if (!/^#[0-9a-f]{6}$/i.test(col || "")) return `<span class="line">${esc(line)}</span>`;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+  return `<span class="line" style="background:${col};border-color:${col};color:${0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#17181b" : "#fff"}">${esc(line)}</span>`;
+}
+function transitSection(id) {
+  const z = state.transit?.zonas[id], t = state.t;
+  if (!z) return "";
+  const modes = MODES.filter((m) => z.lineas?.[m]);
+  const direct = (z.directo || []).map(([hub, line, mode, min]) =>
+    `<li>${lineChip(mode, line)}<span>${esc(hub)}</span><b>${esc(tpl(t.minutes, { m: min }))}</b></li>`).join("");
+  return `<section class="card__more" data-k="transporte">
+    <h3 class="eyebrow">${esc(t.transitTitle)}</h3>
+    ${z.tren_a_pie != null ? `<p class="card__lead">${esc(tpl(t.railWalk, { p: z.tren_a_pie }))}${
+      z.estaciones?.length ? ` <span class="muted">${esc([...new Set(z.estaciones.map(([n]) => n))].join(", "))}</span>` : ""}</p>` : ""}
+    ${modes.length ? `<ul class="modes">${modes.map((m) => `<li><div class="modes__head"><b>${esc(t.parts[m])}</b>
+      <span class="muted">${esc(tpl(t.perHour, { n: fmt(z.salidas?.[m] ?? 0, z.salidas?.[m] < 10 ? 1 : 0) }))}</span></div>
+      <div class="lines">${z.lineas[m].map((l) => lineChip(m, l)).join("")}${z.mas?.[m] ? `<span class="muted">${esc(tpl(t.moreLines, { n: z.mas[m] }))}</span>` : ""}</div></li>`).join("")}</ul>`
+      : `<p class="card__lead">${esc(t.noTransit)}</p>`}
+    ${direct ? `<h4>${esc(t.directTitle)}</h4><ul class="direct">${direct}</ul>` : ""}
+  </section>`;
+}
+// Qué hay a pie de casa: día a día y ocio, con la media de la Comunidad para comparar
+function servicesSection(p) {
+  const t = state.t;
+  const block = (title, cats) => {
+    const rows = cats.filter((c) => p[`serv_${c}`] != null).map((c) =>
+      `<li><span>${esc(t.parts[c])}</span><b>${fmt(p[`serv_${c}`], p[`serv_${c}`] < 10 ? 1 : 0)}</b><small>${esc(tpl(t.meanIs, { v: fmt(state.servMean[c], 1) }))}</small></li>`);
+    return rows.length ? `<h4>${esc(title)}</h4><ul class="places">${rows.join("")}</ul>` : "";
+  };
+  return `<section class="card__more" data-k="servicios"><h3 class="eyebrow">${esc(t.placesTitle)}</h3>
+    ${block(t.placesDaily, DAILY)}${block(t.placesLeisure, LEISURE)}<p class="fine">${esc(t.placesNote)}</p></section>`;
+}
+
 function renderCard() {
   const id = state.selected;
   if (id == null) return;
@@ -855,7 +1050,8 @@ function renderCard() {
       <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
       <div class="metric__foot">${delta(c, v)}<span class="contrib">${active.includes(c)
         ? esc(tpl(t.contrib, { p: fmt(adds(c), 1) })) : esc(t.contribOff)}</span></div>
-      ${c === "alquiler" && v != null ? `<div class="metric__extra">${esc(tpl(t.budgetZone, { e: fmt(rentFor(p), 0), m: state.size }))}</div>` : ""}
+      ${c === "alquiler" && v != null ? `<div class="metric__extra">${esc(tpl(t.budgetZone, { e: fmt(rentFor(p), 0), m: state.size }))}${
+        state.budget != null ? `<br><b>${esc(tpl(t.budgetZoneM2, { e: fmt(state.budget, 0), m: fmt(state.budget / v, 0) }))}</b>` : ""}</div>` : ""}
     </li>`;
   }).join("");
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
@@ -884,6 +1080,8 @@ function renderCard() {
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
     <ul class="metrics">${metrics}</ul>
     <p class="fine">${esc(t.whyHint)}${airFar ? ` ${esc(tpl(t.airNote, { d: fmt(p.aire_dist_estacion_m, 0) }))}` : ""}</p>
+    ${transitSection(id)}
+    ${servicesSection(p)}
     ${p.tipo != null && hasTipos() ? `<section class="card__tipo">
       <h3 class="eyebrow">${esc(t.tipoTitle)}</h3>
       <button type="button" class="tipo-chip" id="card-tipo"><span class="sw" style="background:${tipoColor(p.tipo)}"></span>${esc(tipoName(p.tipo))}</button>
@@ -899,7 +1097,7 @@ function renderCard() {
   $("#card-share").onclick = share;
   card.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => select(b.dataset.open, true); });
   const tb = $("#card-tipo");
-  if (tb) tb.onclick = () => { state.view = "tipo"; renderViews(); paint(); writeHash(); };
+  if (tb) tb.onclick = () => { state.picks = []; state.part = ""; state.view = "tipo"; rankView(); renderViews(); paint(); writeHash(); };
 }
 
 async function share() {
@@ -985,11 +1183,19 @@ function renderAll() {
   renderProfiles(); renderWeights(); renderFilters(); renderViews(); update();
 }
 
+function openResults(open) { $("#results-toggle").setAttribute("aria-expanded", open); $("#results-body").hidden = !open; }
 function initResults() {
-  const btn = $("#results-toggle"), body = $("#results-body");
-  const set = (open) => { btn.setAttribute("aria-expanded", open); body.hidden = !open; };
-  btn.onclick = () => set(body.hidden);
-  if (!isMobile() && $("#map").clientWidth < CARD_SIDE_MIN_W) set(false); // en un mapa estrecho taparía casi todo
+  $("#results-toggle").onclick = () => openResults($("#results-body").hidden);
+  $("#top5-more").onclick = () => { state.expanded = !state.expanded; renderTop5(); if (!state.expanded) $("#top5").scrollTop = 0; };
+  $("#results-where").onchange = (e) => setWhere(e.target.value);
+  $("#results-parts").onclick = (e) => {
+    const b = e.target.closest("[data-part]");
+    if (!b) return;
+    state.part = b.dataset.part;
+    showView();
+    $("#results-parts").querySelector(`[data-part="${state.part}"]`)?.focus();
+  };
+  if (!isMobile() && $("#map").clientWidth < CARD_SIDE_MIN_W) openResults(false); // en un mapa estrecho taparía casi todo
   new IntersectionObserver(([e]) => { resultsVisible = e.isIntersecting; renderTopbar(); }).observe($("#results"));
   $("#topbar").onclick = () => $("#results").scrollIntoView({ behavior: "smooth", block: "center" });
   $("#explore").addEventListener("toggle", () => renderScatter()); // cerrado no tiene ancho que medir
@@ -1042,6 +1248,10 @@ async function main() {
     const v = data.features.map((f) => f.properties[`${c}_norm`]).filter((x) => x != null);
     state.meanNorm[c] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 50;
   }
+  state.servMean = Object.fromEntries(PARTS.servicios.map((c) => {
+    const v = data.features.map((f) => f.properties[`serv_${c}`]).filter((x) => x != null);
+    return [c, v.length ? v.reduce((a, b) => a + b, 0) / v.length : null];
+  }));
   $("#demo-banner").hidden = !meta.demo;
   const firstVisit = !location.hash && !localGet("intro");
   const openId = readHash();
@@ -1050,6 +1260,11 @@ async function main() {
   renderAll();
   if (openId) { select(openId); map.once("idle", () => flyTo(openId)); }
 
+  getJSON("data/transporte.json").then((j) => {
+    state.transit = j;
+    if (state.view === "transporte") { rankView(); paint(); renderTop5(); }
+    if (state.selected != null) renderCard();
+  }).catch(() => { /* sin el fichero, la ficha solo enseña el total de salidas */ });
   getJSON("data/codigos-postales.json").then(({ cp }) => {
     state.cps = cp;
     for (const [code, zones] of Object.entries(cp)) {

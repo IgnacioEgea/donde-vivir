@@ -83,18 +83,21 @@
 
   <section class="results" id="results" aria-labelledby="results-title">
     <h2 class="results__head"><button type="button" id="results-toggle" aria-expanded="true" aria-controls="results-body">
-      <span id="results-title" data-i18n="top5"></span>
+      <span id="results-title" class="results__title"></span>
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button></h2>
     <div id="results-body">
+      <select id="results-where" class="select results__where"></select>
+      <div class="results__parts" id="results-parts" role="group" hidden></div>
       <ol id="top5" class="top5"></ol>
+      <button type="button" class="btn results__more" id="top5-more" aria-controls="top5" hidden></button>
       <p class="fine" id="top5-note"></p>
     </div>
   </section>
 
   <main class="map-wrap">
     <div id="map"></div>
-    <div class="views" id="views" role="radiogroup"></div>
+    <div class="views" id="views" role="group"></div>
     <div class="legend" id="legend">
       <span class="legend__title" data-i18n="legend"></span>
       <div class="legend__ramp"></div>

@@ -56,15 +56,15 @@
     },
     "verde": {
       "name": "Green space",
-      "unit": "m² per resident",
-      "hint": "More parks",
+      "unit": "% green within 1 km",
+      "hint": "More parks and woods",
       "short": "Green space"
     },
     "servicios": {
-      "name": "Amenities",
+      "name": "Leisure and services",
       "unit": "index 0-100",
-      "hint": "Closer",
-      "short": "Services"
+      "hint": "More nearby",
+      "short": "Leisure & services"
     }
   },
   "top5": "Your top 5",
@@ -80,7 +80,7 @@
   "legendLow": "Lower",
   "legendHigh": "Higher",
   "legendHatch": "Almost no housing",
-  "viewLabel": "Colour the map by",
+  "viewLabel": "Map categories (pick as many as you like)",
   "viewScore": "Match",
   "legendBetter": "Better",
   "legendWorse": "Worse",
@@ -155,19 +155,19 @@
       },
       {
         "h": "2. A 0-100 scale",
-        "p": "Values are clipped to the 5th and 95th percentiles, so one outlier doesn't flatten the rest, and rescaled to 0-100. Rent, air and noise are inverted, so 100 is always best."
+        "p": "Values are clipped to the 5th and 95th percentiles, so one outlier doesn't flatten the rest, and scaled from 0 to 100. For rent, air and noise the scale is inverted: 100 is always best. Transport, green space and services take a square root first, because the first ones matter most: going from 5 to 50 buses an hour changes your life; going from 1,000 to 1,045 doesn't."
       },
       {
         "h": "3. Your weights",
-        "p": "Each criterion has four levels of importance: none (0), low (1), medium (2) and high (3). The match score is the average of the six indicators weighted by those levels. If everything is set to \"none\", they all count equally."
+        "p": "Each criterion has four levels of importance: none (0), a little (1), quite (2) and a lot (3). The match isn't a plain average: we average the square roots of the six scores and square the result. That way a very weak spot weighs more than an outstanding one. With a plain average, places like El Pardo came out near the top just for air and greenery, despite having hardly any transport or services. If everything is set to none, all six count the same."
       },
       {
-        "h": "4. Top 5 and colours",
-        "p": "The top 5 are the five best-matching areas, leaving out those with fewer than 500 residents per km² of residential land, which are hatched on the map. Density is measured over each tract's residential land (OpenStreetMap), not its whole surface, so a park or a forest does not make an inhabited neighbourhood look empty. Map colours are quintiles: each shade holds a fifth of the areas."
+        "h": "4. Rankings and colours",
+        "p": "The panel shows the 5 best areas, expandable to 30, leaving out those with fewer than 500 people per km² of residential land, shown hatched. With one category picked they are sorted by its real value; with several, by the same match formula with all counting equally. Map colours are quintiles: each shade covers a fifth of the areas."
       },
       {
-        "h": "5. Rent filter",
-        "p": "Monthly rent is estimated by multiplying the area's median €/m² by the flat size you choose. Areas above your maximum, or with no data, are faded on the map and leave the top 5."
+        "h": "5. Rent budget",
+        "p": "We divide your budget by each area's median €/m² to get how many square metres it buys, and multiply it by the flat size you choose to get the cost. Areas over budget, or with no data, are dimmed on the map and left out of the ranking. It is an approximation: small flats usually cost more per square metre."
       },
       {
         "h": "6. Postcodes",
@@ -203,12 +203,12 @@
         "Lower"
       ],
       "verde": [
-        "m² of green space per resident, counting parks inside the tract or within 300 m",
-        "OpenStreetMap and INE",
+        "Share of green land (parks, forest and scrubland) in the kilometre around home",
+        "OpenStreetMap",
         "Higher"
       ],
       "servicios": [
-        "Supermarkets, pharmacies, health centres, schools and markets within 1 km of home; each category is scaled separately and averaged",
+        "Average of two blocks: everyday (supermarkets, pharmacies, health centres, schools, nurseries and markets) and leisure (restaurants, bars, culture, sport and shopping centres) within 1 km of home, 3 km for shopping centres",
         "OpenStreetMap",
         "Higher"
       ]
@@ -267,11 +267,11 @@
       },
       {
         "h": "3. An explainable method",
-        "p": "Each indicator is clipped to the 5th and 95th percentiles and scaled to 0-100. The score is a weighted mean using your weights: easy to explain and to check."
+        "p": "Each indicator is clipped to the 5th and 95th percentiles and scaled to 0-100. The score combines all six with the weights you choose and penalises weak spots, so a place with mountain air and no buses doesn't win by a landslide."
       },
       {
         "h": "4. An interface for deciding",
-        "p": "Profiles to start with, four importance levels, a top 5, a card that explains the score, a comparison table and a link that keeps your choices."
+        "p": "Profiles to get started, four levels of importance, categories you combine on the map with their ranking alongside, a budget calculator, a card that explains the score, a comparison table and a link that saves your choices."
       },
       {
         "h": "5. Analyse the result",
@@ -328,6 +328,10 @@
         "A town in the mountains is mostly forest. Computing per census tract and weighting by population makes its score describe the village where people live, not the whole municipal area."
       ],
       [
+        "El Pardo beat everyone",
+        "With a plain average, clean air and greenery hid the lack of transport and services. The score now penalises weak spots, and greenery is measured by the land around home instead of per person."
+      ],
+      [
         "Air measured at about 50 points",
         "Values are interpolated between stations and the distance to the nearest one is kept, to warn when the value is more estimate than measurement."
       ]
@@ -375,21 +379,21 @@
     "transporte": "Good transport",
     "ruido": "Little noise",
     "verde": "Green spaces",
-    "servicios": "Shops and services"
+    "servicios": "Leisure and services"
   },
-  "filtersTitle": "Filter the areas",
+  "filtersTitle": "Your budget and where to look",
   "filterWhere": "Where",
   "where": {
     "all": "Whole region",
     "capital": "Madrid city",
     "muni": "Other towns"
   },
-  "budget": "Maximum rent",
+  "budget": "How much can you pay?",
   "budgetAny": "No limit",
   "budgetValue": "€{e}/month",
-  "budgetSize": "For a flat of",
-  "budgetFit": "{n} of {total} areas fit.",
-  "budgetNote": "Estimated from the median rent declared in 2024. Current listings usually ask for more.",
+  "budgetSize": "Size of the flat",
+  "budgetFit": "With €{e} a month you can rent a {m} m² flat in {n} of {total} areas.",
+  "budgetNote": "Approximate, based on the median rent declared in 2024. Today's listings usually ask for more.",
   "budgetZone": "≈ €{e}/month for a {m} m² flat",
   "outBudget": "It is above your maximum rent.",
   "outWhere": "It is outside the area you chose in the filters.",
@@ -399,5 +403,58 @@
   "exploreTitle": "Compare fit and data in a chart",
   "rankFiltered": "Number {n} of {total} areas that meet your filters",
   "topbar": "Your no. 1: {z}",
-  "topbarSee": "See all 5"
+  "topbarSee": "See all 5",
+  "topTitle": "Top {n} areas",
+  "topMine": "Your top 30 areas",
+  "showMore": "See the top {n}",
+  "showLess": "Show only 5",
+  "singleNote": "Tap more categories above the map to combine them. Ties are sorted by your match.",
+  "multiNote": "All picked categories count the same. Areas that do well in all of them come first.",
+  "partsAll": {
+    "transporte": "All",
+    "servicios": "All"
+  },
+  "parts": {
+    "cercanias": "Commuter rail",
+    "metro": "Metro",
+    "ligero": "Light rail",
+    "bus": "City bus",
+    "interurbano": "Intercity bus",
+    "supermercados": "Supermarkets",
+    "farmacias": "Pharmacies",
+    "centros_salud": "Health centres",
+    "colegios": "Schools",
+    "guarderias": "Nurseries",
+    "mercados": "Markets",
+    "restaurantes": "Restaurants",
+    "bares_cafes": "Bars and cafés",
+    "cultura": "Cinemas and culture",
+    "deporte": "Gyms and sport",
+    "centros_comerciales": "Shopping centres"
+  },
+  "partUnitTransit": "departures/h on foot",
+  "partUnit": "within 1 km",
+  "partUnitMall": "within 3 km",
+  "transitTitle": "Getting around",
+  "railWalk": "{p}% of residents have a train or metro station within 800 m.",
+  "perHour": "{n} departures/h at rush hour",
+  "moreLines": "and {n} more",
+  "noTransit": "No stops with rush-hour service within walking distance.",
+  "directTitle": "Direct, no changes",
+  "minutes": "≈ {m} min",
+  "placesTitle": "What's within walking distance",
+  "placesDaily": "Everyday",
+  "placesLeisure": "Leisure",
+  "meanIs": "avg {v}",
+  "placesNote": "Places within 1 km of home, averaged across residents (3 km for shopping centres).",
+  "budgetUnit": "€/month",
+  "budgetAsk": "Enter your budget and see how many square metres it gets you in each area.",
+  "budgetM2": "gets you ≈ {m} m²",
+  "budgetZoneM2": "With €{e}: ≈ {m} m²",
+  "calcZone": "Area {n} to compare",
+  "calcDistricts": "Madrid districts",
+  "calcMuni": "Towns",
+  "calcBarrios": "Madrid neighbourhoods",
+  "calcRent": "A {m} m² flat costs ≈ €{e} a month (€{u}/m²)",
+  "calcPrice": "a month for {m} m² (€{u}/m²)"
 }

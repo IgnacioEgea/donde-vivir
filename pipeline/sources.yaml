@@ -118,6 +118,9 @@ madrid:
     ficha: https://datos.crtm.es/datasets/5c7f2951962540d69ffe8f640d94c246
     url: https://www.arcgis.com/sharing/rest/content/items/5c7f2951962540d69ffe8f640d94c246/data
     formato: gtfs
+    # Copia diaria de Mobility Database (feed mdb-794, el mismo GTFS del Consorcio)
+    alternativas:
+      - https://files.mobilitydatabase.org/mdb-794/latest.zip
     licencia: Licencia de datos abiertos del CRTM ("Powered by CRTM")
     verificar: true
 

@@ -56,15 +56,15 @@
     },
     "verde": {
       "name": "Zonas verdes",
-      "unit": "m² por habitante",
-      "hint": "Más parque",
+      "unit": "% de verde a 1 km",
+      "hint": "Más parque y monte",
       "short": "Zonas verdes"
     },
     "servicios": {
-      "name": "Servicios",
+      "name": "Ocio y servicios",
       "unit": "índice 0-100",
-      "hint": "Más cerca",
-      "short": "Servicios"
+      "hint": "Más cosas cerca",
+      "short": "Ocio y servicios"
     }
   },
   "top5": "Tus 5 zonas",
@@ -80,7 +80,7 @@
   "legendLow": "Menos",
   "legendHigh": "Más",
   "legendHatch": "Casi sin viviendas",
-  "viewLabel": "Colorear el mapa por",
+  "viewLabel": "Categorías del mapa (puedes elegir varias)",
   "viewScore": "Encaje",
   "legendBetter": "Mejor",
   "legendWorse": "Peor",
@@ -155,19 +155,19 @@
       },
       {
         "h": "2. Escala de 0 a 100",
-        "p": "Los valores se recortan a los percentiles 5 y 95, para que una zona atípica no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor."
+        "p": "Los valores se recortan a los percentiles 5 y 95, para que una zona atípica no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor. En transporte, zonas verdes y servicios se usa antes la raíz cuadrada, porque las primeras cuentan más: pasar de 5 a 50 autobuses por hora cambia la vida; pasar de 1.000 a 1.045, no."
       },
       {
         "h": "3. Tus pesos",
-        "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje es la media de los seis indicadores ponderada con esos pesos. Si todo está en «nada», cuentan igual."
+        "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje no es una media normal: se promedian las raíces cuadradas de las seis notas y el resultado se eleva al cuadrado. Así un punto muy flojo pesa más que un sobresaliente. Con la media normal, sitios como El Pardo salían de los primeros solo por aire y verde, aunque casi no tengan transporte ni servicios. Si todo está en «nada», los seis cuentan igual."
       },
       {
-        "h": "4. Top 5 y colores",
-        "p": "El top 5 son las cinco zonas con más encaje, sin contar las de menos de 500 habitantes por km² de suelo residencial, que se ven rayadas en el mapa. La densidad se mide sobre el suelo residencial de cada sección (OpenStreetMap), no sobre toda su superficie, para que un parque o un monte no hagan pasar por vacío un barrio habitado. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de las zonas."
+        "h": "4. Rankings y colores",
+        "p": "El panel enseña las 5 mejores zonas, ampliables a 30, sin contar las de menos de 500 habitantes por km² de suelo residencial, que se ven rayadas. Con una categoría elegida se ordenan por su valor real; con varias, por la misma fórmula del encaje contando todas igual. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de las zonas."
       },
       {
-        "h": "5. Filtro de alquiler",
-        "p": "El alquiler mensual se estima multiplicando la mediana de €/m² de la zona por el tamaño de piso que elijas. Las zonas que se pasan de tu máximo, o que no tienen dato, se atenúan en el mapa y salen del top 5."
+        "h": "5. Presupuesto de alquiler",
+        "p": "Dividimos tu presupuesto entre la mediana de €/m² de cada zona para saber cuántos metros te da, y la multiplicamos por el tamaño de piso que elijas para saber cuánto cuesta. Las zonas que se pasan, o que no tienen dato, se atenúan en el mapa y salen del ranking. Es una aproximación: los pisos pequeños suelen costar más por metro."
       },
       {
         "h": "6. Códigos postales",
@@ -203,12 +203,12 @@
         "Más bajo"
       ],
       "verde": [
-        "m² de zona verde por habitante, contando parques dentro de la sección o a menos de 300 m",
-        "OpenStreetMap e INE",
+        "Porcentaje de verde (parques, bosque y monte) en el kilómetro que rodea la casa",
+        "OpenStreetMap",
         "Más alto"
       ],
       "servicios": [
-        "Supermercados, farmacias, centros de salud, colegios y mercados a menos de 1 km de casa; cada categoría se escala por separado y se promedian",
+        "Media de dos bloques: día a día (supermercados, farmacias, centros de salud, colegios, escuelas infantiles y mercados) y ocio (restaurantes, bares, cultura, deporte y centros comerciales) a menos de 1 km de casa, 3 km para los centros comerciales",
         "OpenStreetMap",
         "Más alto"
       ]
@@ -267,11 +267,11 @@
       },
       {
         "h": "3. Un método explicable",
-        "p": "Cada indicador se recorta a los percentiles 5 y 95 y se escala a 0-100. La nota es una media ponderada con los pesos que eliges: sencilla de explicar y de comprobar."
+        "p": "Cada indicador se recorta a los percentiles 5 y 95 y se escala a 0-100. La nota combina los seis con los pesos que eliges y castiga los puntos flacos, para que un sitio con aire de sierra y sin autobuses no gane por goleada."
       },
       {
         "h": "4. Una interfaz para decidir",
-        "p": "Perfiles para empezar, cuatro niveles de importancia, un top 5, una ficha que explica la nota, un comparador y un enlace que guarda tu elección."
+        "p": "Perfiles para empezar, cuatro niveles de importancia, categorías que se combinan sobre el mapa con su ranking al lado, una calculadora de presupuesto, una ficha que explica la nota, un comparador y un enlace que guarda tu elección."
       },
       {
         "h": "5. Analizar el resultado",
@@ -328,6 +328,10 @@
         "Un municipio de la sierra es casi todo monte. Calcular por sección censal y ponderar por población hace que su nota describa el pueblo donde vive la gente y no el término entero."
       ],
       [
+        "El Pardo ganaba a todos",
+        "Con una media normal, el aire y el verde tapaban que casi no hay transporte ni servicios. Ahora la nota castiga los puntos flacos, y el verde se mide por el paisaje que rodea la casa y no por habitante."
+      ],
+      [
         "Aire medido en unos 50 puntos",
         "Se interpola entre estaciones y se guarda la distancia a la más cercana, para avisar cuando el valor es más estimación que medida."
       ]
@@ -375,21 +379,21 @@
     "transporte": "Buen transporte",
     "ruido": "Poco ruido",
     "verde": "Zonas verdes",
-    "servicios": "Tiendas y servicios"
+    "servicios": "Ocio y servicios"
   },
-  "filtersTitle": "Filtra las zonas",
+  "filtersTitle": "Tu presupuesto y dónde buscar",
   "filterWhere": "Dónde",
   "where": {
     "all": "Toda la Comunidad",
     "capital": "Madrid capital",
     "muni": "Otros municipios"
   },
-  "budget": "Alquiler máximo",
+  "budget": "¿Cuánto puedes pagar?",
   "budgetAny": "Sin límite",
   "budgetValue": "{e} €/mes",
-  "budgetSize": "Para un piso de",
-  "budgetFit": "Encajan {n} de {total} zonas.",
-  "budgetNote": "Estimado con el alquiler mediano declarado en 2024. Los anuncios de hoy suelen pedir más.",
+  "budgetSize": "Tamaño del piso",
+  "budgetFit": "Con {e} € al mes llegas a un piso de {m} m² en {n} de {total} zonas.",
+  "budgetNote": "Aproximado, con el alquiler mediano declarado en 2024. Los anuncios de hoy suelen pedir más.",
   "budgetZone": "≈ {e} €/mes un piso de {m} m²",
   "outBudget": "Queda por encima de tu alquiler máximo.",
   "outWhere": "Queda fuera de la zona que has elegido en los filtros.",
@@ -399,5 +403,58 @@
   "exploreTitle": "Compara encaje y datos en un gráfico",
   "rankFiltered": "Puesto {n} de {total} zonas que cumplen tus filtros",
   "topbar": "Tu nº 1: {z}",
-  "topbarSee": "Ver las 5"
+  "topbarSee": "Ver las 5",
+  "topTitle": "Las {n} mejores zonas",
+  "topMine": "Tus 30 mejores zonas",
+  "showMore": "Ver las {n} mejores",
+  "showLess": "Ver solo 5",
+  "singleNote": "Pulsa más categorías sobre el mapa para combinarlas. Los empates se ordenan por tu encaje.",
+  "multiNote": "Todas las categorías elegidas cuentan igual. Destaca quien va bien en todas, no solo en una.",
+  "partsAll": {
+    "transporte": "Todo",
+    "servicios": "Todo"
+  },
+  "parts": {
+    "cercanias": "Cercanías",
+    "metro": "Metro",
+    "ligero": "Metro ligero",
+    "bus": "Bus urbano",
+    "interurbano": "Bus interurbano",
+    "supermercados": "Supermercados",
+    "farmacias": "Farmacias",
+    "centros_salud": "Centros de salud",
+    "colegios": "Colegios",
+    "guarderias": "Escuelas infantiles",
+    "mercados": "Mercados",
+    "restaurantes": "Restaurantes",
+    "bares_cafes": "Bares y cafés",
+    "cultura": "Cines y cultura",
+    "deporte": "Gimnasios y deporte",
+    "centros_comerciales": "Centros comerciales"
+  },
+  "partUnitTransit": "salidas/h a pie",
+  "partUnit": "a menos de 1 km",
+  "partUnitMall": "a menos de 3 km",
+  "transitTitle": "Cómo te mueves",
+  "railWalk": "El {p} % de los vecinos tiene tren o metro a menos de 800 m.",
+  "perHour": "{n} salidas/h en hora punta",
+  "moreLines": "y {n} más",
+  "noTransit": "No hay paradas con servicio en hora punta a pie de casa.",
+  "directTitle": "Directo, sin transbordo",
+  "minutes": "≈ {m} min",
+  "placesTitle": "Qué tienes a pie",
+  "placesDaily": "Día a día",
+  "placesLeisure": "Ocio",
+  "meanIs": "media {v}",
+  "placesNote": "Sitios a menos de 1 km de casa, de media entre los vecinos (3 km para los centros comerciales).",
+  "budgetUnit": "€/mes",
+  "budgetAsk": "Pon tu presupuesto y te decimos cuántos metros te da en cada zona.",
+  "budgetM2": "te da ≈ {m} m²",
+  "budgetZoneM2": "Con {e} €: ≈ {m} m²",
+  "calcZone": "Zona {n} para comparar",
+  "calcDistricts": "Distritos de Madrid",
+  "calcMuni": "Municipios",
+  "calcBarrios": "Barrios de Madrid",
+  "calcRent": "Un piso de {m} m² cuesta ≈ {e} € al mes ({u} €/m²)",
+  "calcPrice": "al mes por {m} m² ({u} €/m²)"
 }
