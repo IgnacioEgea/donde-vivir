@@ -39,6 +39,10 @@ PLACES = ["town", "village", "suburb", "quarter", "neighbourhood", "hamlet"]
 GENERICO = re.compile(r"^(urbanizacion|urb|colonia|conjunto residencial|residencial|barrio)\b\.?\s*(de\s+)?")
 
 
+# Suelo residencial con un nombre que nadie usaría para decir dónde vive
+NO_ES_LUGAR = re.compile(r"^(parcela|edificios?|residencia|bloques?|viviendas|manzana)\b", re.I)
+
+
 def clave(nombre: str) -> str:
     """'Urbanización Parque Lagos' y 'Parquelagos' → la misma clave."""
     s = unicodedata.normalize("NFD", str(nombre).lower().strip())
@@ -47,8 +51,8 @@ def clave(nombre: str) -> str:
 
 
 def nombre_valido(nombre: str) -> bool:
-    """Descarta códigos y numeraciones de parcela ('R-3', '12')."""
-    return len(re.findall(r"[^\W\d_]", nombre)) >= 3 and len(nombre) <= 60
+    """Descarta códigos, parcelas y edificios sueltos ('R-3', '12', 'Parcela 6')."""
+    return not NO_ES_LUGAR.match(nombre) and len(re.findall(r"[^\W\d_]", nombre)) >= 3 and len(nombre) <= 60
 
 
 def lugares_osm() -> pd.DataFrame:
@@ -84,12 +88,18 @@ def lugares_osm() -> pd.DataFrame:
 
 
 def asigna(lugares: pd.DataFrame, zonas: gpd.GeoDataFrame) -> list[list]:
-    """[nombre, zona, lon, lat] sin repetidos ni lugares que se llamen como su propia zona."""
+    """[nombre, zona, lon, lat] sin repetidos ni lugares que se llamen como su propia zona.
+
+    Tampoco entran los distritos de la capital: su punto cae en un solo barrio y engañaría
+    (el buscador ya los resuelve con todos sus barrios).
+    """
+    distritos = {clave(d) for d in zonas["distrito"].dropna() if d}
     puntos = gpd.GeoDataFrame(lugares, geometry=gpd.points_from_xy(lugares["lon"], lugares["lat"]), crs=4326)
-    df = gpd.sjoin(puntos, zonas[["barrio_id", "nombre", "geometry"]].rename(columns={"nombre": "zona"}),
+    df = gpd.sjoin(puntos, zonas[["barrio_id", "nombre", "tipo_zona", "geometry"]].rename(columns={"nombre": "zona"}),
                    predicate="within")
     df["clave"] = df["nombre"].map(clave)
     df = df[df["clave"] != df["zona"].map(clave)]
+    df = df[(df["tipo_zona"] != "barrio") | ~df["clave"].isin(distritos)]
     df = df.sort_values(["orden", "nombre"], kind="stable").drop_duplicates(["barrio_id", "clave"])
     df = df.sort_values(["nombre", "barrio_id"])
     return [[r.nombre, r.barrio_id, round(r.lon, 4), round(r.lat, 4)] for r in df.itertuples()]
