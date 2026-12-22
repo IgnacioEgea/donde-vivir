@@ -40,7 +40,7 @@ OUT = ROOT / "data" / "raw" / "osm"
 CONFIG = yaml.safe_load((Path(__file__).parent / "sources.yaml").read_text(encoding="utf-8"))["osm"]
 HEADERS = {"User-Agent": "donde-vivir-pipeline/0.1"}
 MAX_AGE_DAYS = float(os.environ.get("OSM_MAX_AGE_DAYS", "7"))
-POLIGONOS = ("verde", "residencial")
+POLIGONOS = ("verde", "naturaleza", "residencial")
 FILTRO = re.compile(r'^(nwr|nw|nr|wr|n|w|r)((?:\["[^"]+"(?:!=|=)"[^"]*"\])+)$')
 CONDICION = re.compile(r'\["([^"]+)"(!=|=)"([^"]*)"\]')
 
@@ -98,7 +98,7 @@ def extract(pbf: Path, filters: list[str], polygons: bool) -> list[dict]:
         if not any(matches(tags, conds) for _, conds in parsed):
             continue
         props = {"osm_id": f.get("id"), "name": tags.get("name"),
-                 **{k: tags[k] for k in ("leisure", "landuse", "amenity", "shop", "healthcare") if k in tags}}
+                 **{k: tags[k] for k in ("leisure", "landuse", "natural", "amenity", "shop", "tourism", "healthcare") if k in tags}}
         geom = shape(f["geometry"])
         if geom.is_empty:
             continue

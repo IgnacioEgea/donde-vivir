@@ -7,6 +7,7 @@ Lee data/raw/ (lo que hayan descargado download.py y osm.py) y escribe:
   - data/processed/indicadores_barrios.csv   tabla completa para el notebook
   - web/data/barrios.geojson                 geometrías simplificadas + indicadores
   - web/data/meta.json                       fuentes, fechas y medias de la ciudad
+  - web/data/transporte.json                 líneas, estaciones y conexiones directas de cada zona
 """
 
 from __future__ import annotations
@@ -24,8 +25,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).parent))
 import indicators as ind  # noqa: E402
 import secciones as sec  # noqa: E402
+import transporte_detalle as td  # noqa: E402
 from clusters import tipos_y_parecidos  # noqa: E402
-from normalize import CRITERIOS, normalize  # noqa: E402
+from normalize import CON_RAIZ, CRITERIOS, normalize  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -121,12 +123,17 @@ def main() -> int:
     serv_z = pd.DataFrame({c: agg(serv[c]).reindex(df.index) for c in serv.columns})
     for c in serv_z.columns:
         df[f"serv_{c}"] = serv_z[c].round(2)
-    # Servicios: cada categoría se normaliza por separado entre zonas y se promedia
-    df["servicios_valor"] = (pd.concat([normalize(serv_z[c], True) for c in serv_z.columns], axis=1)
-                             .mean(axis=1).round(1) if len(serv_z.columns) else np.nan)
+    # Ocio y servicios: cada categoría se escala por separado entre zonas; el día a día
+    # (súper, farmacia, colegio…) y el ocio (restaurantes, cultura, deporte…) pesan la mitad
+    bloques = []
+    for bloque in (ind.DIA_A_DIA, ind.OCIO):
+        cats = [normalize(serv_z[c], True, raiz=True) for c in bloque if c in serv_z.columns]
+        if cats:
+            bloques.append(pd.concat(cats, axis=1).mean(axis=1))
+    df["servicios_valor"] = pd.concat(bloques, axis=1).mean(axis=1).round(1) if bloques else np.nan
 
     for crit, higher in CRITERIOS.items():
-        df[f"{crit}_norm"] = normalize(df[f"{crit}_valor"], higher).round(1)
+        df[f"{crit}_norm"] = normalize(df[f"{crit}_valor"], higher, raiz=crit in CON_RAIZ).round(1)
 
     # Tipos de barrio (k-means) y los 3 barrios más parecidos a cada uno
     tipo, parecidos, meta_tipos = tipos_y_parecidos(df)
@@ -147,6 +154,13 @@ def main() -> int:
     web = web.to_crs("EPSG:4326")
     WEB.mkdir(parents=True, exist_ok=True)
     web.to_file(WEB / "barrios.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)
+    # Trenes, metro y autobuses de cada zona, para la ficha (archivo aparte: se carga al abrirla)
+    try:
+        detalle = td.detalle(S, RAW, zona, peso)
+        (WEB / "transporte.json").write_text(json.dumps(detalle, ensure_ascii=False, separators=(",", ":")))
+        print(f"→ Detalle de transporte: {len(detalle['zonas'])} zonas")
+    except Exception as exc:  # la web funciona sin este detalle: no se para la publicación
+        print(f"  ✗ Detalle de transporte: {type(exc).__name__}: {exc}")
     if "distrito" in web.columns:
         # Contornos de los distritos de la capital (los municipios no tienen)
         distritos(web[web["tipo_zona"] == "barrio"]).to_file(WEB / "distritos.geojson", driver="GeoJSON", COORDINATE_PRECISION=5)

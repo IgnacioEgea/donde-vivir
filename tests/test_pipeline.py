@@ -38,8 +38,51 @@ def test_normalize_constant_and_nan():
 
 def test_score_weights_and_missing():
     df = pd.DataFrame({"alquiler": [100, 0], "aire": [0, np.nan]})
-    assert score(df, {"alquiler": 3, "aire": 1}).tolist() == [75.0, 0.0]
-    assert score(df, {}).tolist() == [50.0, 0.0]  # sin pesos = pesos iguales
+    # (3·√100 + 1·√0) / 4 = 7,5 → 7,5² = 56,2: por debajo de la media normal (75)
+    assert score(df, {"alquiler": 3, "aire": 1}).tolist() == [56.2, 0.0]
+    assert score(df, {}).tolist() == [25.0, 0.0]  # sin pesos = pesos iguales
+
+
+def test_score_castiga_los_extremos():
+    """Dos zonas con la misma media: gana la equilibrada, no la que solo destaca en aire y verde."""
+    df = pd.DataFrame({"aire": [100, 55], "verde": [100, 55], "transporte": [10, 50], "servicios": [2, 52]})
+    s = score(df, {})
+    assert s[1] == pytest.approx(53, abs=0.5) and s[0] < 45
+
+
+def test_normalize_raiz():
+    v = pd.Series([0.0, 25.0, 100.0])
+    out = normalize(v, True, lower_q=0, upper_q=1, raiz=True)
+    assert out.tolist() == [0.0, 50.0, 100.0]
+
+
+def test_detalle_transporte(tmp_path):
+    """Un tren cada 30 min desde el pueblo hasta Atocha (20 min) y un bus que no llega a ningún nodo."""
+    import transporte_detalle as td
+    cal = ("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+           "LAB,1,1,1,1,1,0,0,20261101,20261231\n")
+    lon, lat = td.NODOS["Atocha"]
+    def gtfs(folder, tipo, linea, color, paradas, horas):
+        (tmp_path / folder).mkdir()
+        with zipfile.ZipFile(tmp_path / folder / "g.zip", "w") as z:
+            z.writestr("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\n" + "".join(f"{i},{n},{y},{x}\n" for i, n, y, x in paradas))
+            z.writestr("routes.txt", f"route_id,route_type,route_short_name,route_color\nr,{tipo},{linea},{color}\n")
+            z.writestr("trips.txt", "route_id,service_id,trip_id\n" + "".join(f"r,LAB,t{k}\n" for k in range(len(horas))))
+            z.writestr("calendar.txt", cal)
+            z.writestr("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + "".join(
+                f"t{k},{h}:{m + 20 * j:02d}:00,{h}:{m + 20 * j:02d}:00,{pa[0]},{j}\n" for k, (h, m) in enumerate(horas) for j, pa in enumerate(paradas)))
+    gtfs("gtfs_cercanias", 2, "C5", "FFCC00", [("p", "PUEBLO", 40.30, -3.90), ("a", "ATOCHA", lat, lon)],
+         [("07", 0), ("07", 30), ("08", 0), ("08", 30)])
+    gtfs("gtfs_interurbanos", 3, "999", "", [("b", "Plaza", 40.30, -3.90)], [("07", 10), ("08", 10)])
+    pt = gpd.GeoSeries([Point(-3.90, 40.30), Point(-3.5, 40.0)], crs=4326).to_crs(ind.CRS_M)
+    S = gpd.GeoDataFrame({"barrio_id": ["s1", "s2"], "punto": pt.to_numpy()}, geometry=pt.to_numpy(), crs=ind.CRS_M)
+    out = td.detalle(S, tmp_path, pd.Series({"s1": "m1", "s2": "m1"}), pd.Series({"s1": 800.0, "s2": 200.0}))
+    z = out["zonas"]["m1"]
+    assert z["salidas"] == {"cercanias": 1.6, "interurbano": 0.8}  # 2 y 1 por hora, para el 80 % de los vecinos
+    assert z["lineas"] == {"cercanias": ["C-5"], "interurbano": ["999"]}
+    assert z["estaciones"] == [["Pueblo", "cercanias"]] and z["tren_a_pie"] == 80
+    assert z["directo"] == [["Atocha", "C-5", "cercanias", 20]]
+    assert out["colores"] == {"cercanias": {"C-5": "#FFCC00"}}
 
 
 def test_idw_exact_at_station():
@@ -174,6 +217,11 @@ def test_build_end_to_end(raw):
     assert df.loc["011", "transporte_valor"] >= 20 and df.loc["m28005", "transporte_valor"] == 0
     # Verde: 40.000 m² de parque en 011
     assert df.loc["011", "verde_valor"] > df.loc["022", "verde_valor"]
+    # … a menos de 1 km de su centro: 0,04 km² de los 3,14 km² del círculo
+    assert df.loc["011", "verde_valor"] == pytest.approx(1.3, abs=0.05)
+    # Detalle de transporte para la ficha
+    det = json.loads((raw / "web" / "transporte.json").read_text())
+    assert "metro" in det["zonas"]["011"]["salidas"] and "bus" in det["zonas"]["022"]["salidas"]
     # Alquiler sin datos: todo NaN, pero el resto sigue
     assert df["alquiler_valor"].isna().all()
     # Comunidad: 4 barrios + 1 municipio, con nombre y tipo de zona

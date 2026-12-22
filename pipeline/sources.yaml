@@ -193,6 +193,12 @@ osm:
       - 'nwr["leisure"="park"]'
       - 'nwr["leisure"="garden"]["access"!="private"]'
       - 'nwr["landuse"="recreation_ground"]'
+    # Bosque y monte: el verde de la sierra no está cartografiado como parque
+    naturaleza:
+      - 'wr["landuse"="forest"]'
+      - 'wr["natural"="wood"]'
+      - 'wr["natural"="scrub"]'
+      - 'wr["natural"="heath"]'
     supermercados:
       - 'nwr["shop"="supermarket"]'
     farmacias:
@@ -205,6 +211,26 @@ osm:
       - 'nwr["amenity"="school"]'
     mercados:
       - 'nwr["amenity"="marketplace"]'
+    guarderias:
+      - 'nwr["amenity"="kindergarten"]'
+    restaurantes:
+      - 'nwr["amenity"="restaurant"]'
+      - 'nwr["amenity"="fast_food"]'
+    bares_cafes:
+      - 'nwr["amenity"="bar"]'
+      - 'nwr["amenity"="pub"]'
+      - 'nwr["amenity"="cafe"]'
+    cultura:
+      - 'nwr["amenity"="cinema"]'
+      - 'nwr["amenity"="theatre"]'
+      - 'nwr["amenity"="library"]'
+      - 'nwr["amenity"="arts_centre"]'
+      - 'nwr["tourism"="museum"]'
+    deporte:
+      - 'nwr["leisure"="fitness_centre"]'
+      - 'nwr["leisure"="sports_centre"]'
+    centros_comerciales:
+      - 'nwr["shop"="mall"]'
     # Suelo residencial: dónde vive la gente dentro de cada sección censal
     residencial:
       - 'wr["landuse"="residential"]'
