@@ -43,35 +43,33 @@
     <div class="search" role="search">
       <svg class="search__icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <input id="search" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
+      <button class="search__locate" id="locate" type="button"></button>
       <ul id="search-list" class="search__list" role="listbox" hidden></ul>
     </div>
 
     <section class="block">
-      <h2 class="eyebrow" data-i18n="profilesTitle"></h2>
+      <div class="block__head">
+        <h2 class="step-title"><span class="step-num" aria-hidden="true">1</span><span data-i18n="weightsTitle"></span></h2>
+        <button class="link link--sm" id="intro-open" type="button" data-i18n="introOpen"></button>
+      </div>
       <div id="profiles" class="profiles"></div>
-    </section>
-
-    <section class="block">
-      <h2 class="eyebrow" data-i18n="weightsTitle"></h2>
       <div id="weights" class="weights"></div>
     </section>
 
     <section class="block">
-      <div class="block__head">
-        <h2 class="eyebrow" data-i18n="top5"></h2>
-      </div>
-      <ol id="top5" class="top5"></ol>
-      <p class="fine" data-i18n="top5Note"></p>
+      <h2 class="step-title"><span class="step-num" aria-hidden="true">2</span><span data-i18n="filtersTitle"></span></h2>
+      <div id="filters" class="filters"></div>
     </section>
 
-    <section class="block">
-      <div class="block__head scatter__head">
+    <details class="block explore" id="explore">
+      <summary><span data-i18n="exploreTitle"></span></summary>
+      <div class="scatter__head">
         <h2 class="eyebrow" id="scatter-title"></h2>
         <select id="scatter-x" class="select"></select>
       </div>
       <div id="scatter" class="scatter"></div>
       <p class="fine" data-i18n="scatterNote"></p>
-    </section>
+    </details>
 
     <footer class="panel__foot">
       <a id="method-link" href="metodologia.html" data-i18n="methodology"></a>
@@ -82,6 +80,17 @@
       <span id="updated" class="fine"></span>
     </footer>
   </aside>
+
+  <section class="results" id="results" aria-labelledby="results-title">
+    <h2 class="results__head"><button type="button" id="results-toggle" aria-expanded="true" aria-controls="results-body">
+      <span id="results-title" data-i18n="top5"></span>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button></h2>
+    <div id="results-body">
+      <ol id="top5" class="top5"></ol>
+      <p class="fine" id="top5-note"></p>
+    </div>
+  </section>
 
   <main class="map-wrap">
     <div id="map"></div>
@@ -104,6 +113,20 @@
       <div id="compare-body" class="compare__body"></div>
     </section>
   </main>
+
+  <button class="topbar" id="topbar" type="button" hidden></button>
+
+  <dialog class="intro" id="intro" aria-labelledby="intro-title">
+    <form method="dialog">
+      <h2 id="intro-title" data-i18n="introTitle"></h2>
+      <p data-i18n="introText"></p>
+      <div class="intro__tiles" id="intro-tiles"></div>
+      <div class="intro__actions">
+        <button class="btn" value="skip" type="submit" data-i18n="introSkip"></button>
+        <button class="btn btn--primary" id="intro-go" value="go" type="submit" data-i18n="introGo"></button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast" role="status" hidden></div>
 

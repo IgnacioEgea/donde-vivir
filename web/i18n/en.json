@@ -4,12 +4,11 @@
   "subtitle": "Tell us what matters to you and we'll show you which neighbourhoods and towns in the Community of Madrid fit.",
   "language": "ES",
   "languageName": "Español",
-  "searchPlaceholder": "Search a neighbourhood, town or address",
+  "searchPlaceholder": "Neighbourhood, town, street or postcode",
   "searchPlaces": "Addresses",
   "searchLoading": "Searching addresses…",
   "searchOutside": "That address is outside the Community of Madrid",
   "searchEmpty": "No results",
-  "profilesTitle": "Start from a profile",
   "profiles": {
     "equilibrado": "Balanced",
     "ahorro": "Save money",
@@ -18,18 +17,58 @@
     "calma": "Peace & quiet"
   },
   "weightsTitle": "What matters to you?",
-  "levels": ["None", "Low", "Medium", "High"],
-  "levelsLong": ["I don't care", "Matters a little", "Matters quite a bit", "Matters a lot"],
+  "levels": [
+    "None",
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "levelsLong": [
+    "I don't care",
+    "Matters a little",
+    "Matters quite a bit",
+    "Matters a lot"
+  ],
   "criteria": {
-    "alquiler": { "name": "Rent", "unit": "€/m² per month", "hint": "Cheaper is better" },
-    "aire": { "name": "Air quality", "unit": "µg/m³ NO₂", "hint": "Less pollution" },
-    "transporte": { "name": "Public transport", "unit": "departures/h near home", "hint": "More frequent nearby" },
-    "ruido": { "name": "Noise", "unit": "% of residential land > 65 dB", "hint": "Quieter is better" },
-    "verde": { "name": "Green space", "unit": "m² per resident", "hint": "More parks nearby" },
-    "servicios": { "name": "Amenities", "unit": "index 0-100", "hint": "Shops, health, schools" }
+    "alquiler": {
+      "name": "Rent",
+      "unit": "€/m² per month",
+      "hint": "Cheaper",
+      "short": "Rent"
+    },
+    "aire": {
+      "name": "Air quality",
+      "unit": "µg/m³ NO₂",
+      "hint": "Cleaner",
+      "short": "Air"
+    },
+    "transporte": {
+      "name": "Public transport",
+      "unit": "departures/h near home",
+      "hint": "More frequent",
+      "short": "Transport"
+    },
+    "ruido": {
+      "name": "Noise",
+      "unit": "% of residential land > 65 dB",
+      "hint": "Quieter",
+      "short": "Noise"
+    },
+    "verde": {
+      "name": "Green space",
+      "unit": "m² per resident",
+      "hint": "More parks",
+      "short": "Green space"
+    },
+    "servicios": {
+      "name": "Amenities",
+      "unit": "index 0-100",
+      "hint": "Closer",
+      "short": "Services"
+    }
   },
   "top5": "Your top 5",
-  "top5Note": "Areas with almost no housing are left out.",
+  "top5Note": "Each colour is what one criterion adds to the score. Areas with almost no homes are left out.",
   "scatterTitle": "Match vs.",
   "scatterX": "Horizontal axis",
   "scatterHigher": "higher is better",
@@ -54,10 +93,24 @@
   "tipoWords": {
     "and": " and ",
     "average": "average",
-    "strong": { "alquiler": "affordable", "aire": "clean air", "transporte": "well connected", "ruido": "quiet", "verde": "green", "servicios": "well served" },
-    "weak": { "alquiler": "pricey", "aire": "more pollution", "transporte": "less connected", "ruido": "noisy", "verde": "little green", "servicios": "fewer services" }
+    "strong": {
+      "alquiler": "affordable",
+      "aire": "clean air",
+      "transporte": "well connected",
+      "ruido": "quiet",
+      "verde": "green",
+      "servicios": "well served"
+    },
+    "weak": {
+      "alquiler": "pricey",
+      "aire": "more pollution",
+      "transporte": "less connected",
+      "ruido": "noisy",
+      "verde": "little green",
+      "servicios": "fewer services"
+    }
   },
-  "vsMean": "vs. regional average",
+  "vsMean": "vs. average",
   "better": "better",
   "worse": "worse",
   "same": "about average",
@@ -96,20 +149,69 @@
     "title": "How the match score works",
     "lead": "Every neighbourhood of the capital and every town in the Community of Madrid has six indicators built from open data. You decide how much each one counts, and the map is recalculated in your browser.",
     "steps": [
-      { "h": "1. One indicator per criterion", "p": "Everything is computed for the 4,417 census tracts of the region and aggregated to 131 neighbourhoods of the capital and 178 towns with a population-weighted mean, so each value describes where people live rather than the whole municipal area, which in the mountains is mostly forest. Each criterion stays in real units (euros, micrograms, square metres…). That way the card can say \"€11.1/m², 22% below average\" rather than just an abstract number." },
-      { "h": "2. A 0-100 scale", "p": "Values are clipped to the 5th and 95th percentiles, so one outlier doesn't flatten the rest, and rescaled to 0-100. Rent, air and noise are inverted, so 100 is always best." },
-      { "h": "3. Your weights", "p": "Each criterion has four levels of importance: none (0), low (1), medium (2) and high (3). The match score is the average of the six indicators weighted by those levels. If everything is set to \"none\", they all count equally." },
-      { "h": "4. Top 5 and colours", "p": "The top 5 are the five best-matching areas, leaving out those with fewer than 500 residents per km² of residential land, which are hatched on the map. Density is measured over each tract's residential land (OpenStreetMap), not its whole surface, so a park or a forest does not make an inhabited neighbourhood look empty. Map colours are quintiles: each shade holds a fifth of the areas." }
+      {
+        "h": "1. One indicator per criterion",
+        "p": "Everything is computed for the 4,417 census tracts of the region and aggregated to 131 neighbourhoods of the capital and 178 towns with a population-weighted mean, so each value describes where people live rather than the whole municipal area, which in the mountains is mostly forest. Each criterion stays in real units (euros, micrograms, square metres…). That way the card can say \"€11.1/m², 22% below average\" rather than just an abstract number."
+      },
+      {
+        "h": "2. A 0-100 scale",
+        "p": "Values are clipped to the 5th and 95th percentiles, so one outlier doesn't flatten the rest, and rescaled to 0-100. Rent, air and noise are inverted, so 100 is always best."
+      },
+      {
+        "h": "3. Your weights",
+        "p": "Each criterion has four levels of importance: none (0), low (1), medium (2) and high (3). The match score is the average of the six indicators weighted by those levels. If everything is set to \"none\", they all count equally."
+      },
+      {
+        "h": "4. Top 5 and colours",
+        "p": "The top 5 are the five best-matching areas, leaving out those with fewer than 500 residents per km² of residential land, which are hatched on the map. Density is measured over each tract's residential land (OpenStreetMap), not its whole surface, so a park or a forest does not make an inhabited neighbourhood look empty. Map colours are quintiles: each shade holds a fifth of the areas."
+      },
+      {
+        "h": "5. Rent filter",
+        "p": "Monthly rent is estimated by multiplying the area's median €/m² by the flat size you choose. Areas above your maximum, or with no data, are faded on the map and leave the top 5."
+      },
+      {
+        "h": "6. Postcodes",
+        "p": "A postcode does not match a neighbourhood. In the city we count the official addresses of each postcode that fall in each neighbourhood; elsewhere we use GeoNames, checked against OpenStreetMap. The search lists areas from most to fewest addresses."
+      }
     ],
     "tableTitle": "Indicators and sources",
-    "tableHead": ["Criterion", "Indicator", "Source", "Better when"],
+    "tableHead": [
+      "Criterion",
+      "Indicator",
+      "Source",
+      "Better when"
+    ],
     "rows": {
-      "alquiler": ["Median rent in €/m² per month, per census tract (or the town value if the tract has none), aggregated by population", "SERPAVI 2024, Spanish Ministry of Housing", "Lower"],
-      "aire": ["Annual mean NO₂ (µg/m³), interpolated between stations by inverse distance weighting (IDW)", "Air quality hourly data, Madrid City Council and Community of Madrid network", "Lower"],
-      "transporte": ["Departures per hour in the weekday morning peak (7-9 am) from stops within 500 m (bus) or 800 m (metro, light rail and commuter rail) of where each tract's residents live", "EMT and CRTM GTFS feeds", "Higher"],
-      "ruido": ["Share of the area with Lden of 65 dB or more", "Strategic Noise Map 2021", "Lower"],
-      "verde": ["m² of green space per resident, counting parks inside the tract or within 300 m", "OpenStreetMap and INE", "Higher"],
-      "servicios": ["Supermarkets, pharmacies, health centres, schools and markets within 1 km of home; each category is scaled separately and averaged", "OpenStreetMap", "Higher"]
+      "alquiler": [
+        "Median rent in €/m² per month, per census tract (or the town value if the tract has none), aggregated by population",
+        "SERPAVI 2024, Spanish Ministry of Housing",
+        "Lower"
+      ],
+      "aire": [
+        "Annual mean NO₂ (µg/m³), interpolated between stations by inverse distance weighting (IDW)",
+        "Air quality hourly data, Madrid City Council and Community of Madrid network",
+        "Lower"
+      ],
+      "transporte": [
+        "Departures per hour in the weekday morning peak (7-9 am) from stops within 500 m (bus) or 800 m (metro, light rail and commuter rail) of where each tract's residents live",
+        "EMT and CRTM GTFS feeds",
+        "Higher"
+      ],
+      "ruido": [
+        "Share of the area with Lden of 65 dB or more",
+        "Strategic Noise Map 2021",
+        "Lower"
+      ],
+      "verde": [
+        "m² of green space per resident, counting parks inside the tract or within 300 m",
+        "OpenStreetMap and INE",
+        "Higher"
+      ],
+      "servicios": [
+        "Supermarkets, pharmacies, health centres, schools and markets within 1 km of home; each category is scaled separately and averaged",
+        "OpenStreetMap",
+        "Higher"
+      ]
     },
     "whyNo2": "Why NO₂ and not particulates? It's the pollutant every station measures, and the one that varies most from place to place. PM2.5 is only measured at a few stations.",
     "limitsTitle": "Limitations",
@@ -191,6 +293,10 @@
         "The card says “€10.4/m², 26% below average”, not “rent: 74”. A number with units can be understood and checked."
       ],
       [
+        "One colour per criterion",
+        "Rent, air, transport, noise, green space and services keep the same colour in the weights, the map, the area card and the comparison. The score is a stacked bar in those colours, so you can see what it is made of without reading a number. The order was checked for colour blindness and every colour comes with its icon."
+      ],
+      [
         "The score explains itself",
         "Each criterion shows how many points it adds with your weights, and one sentence sums up what helps and what hurts."
       ],
@@ -248,5 +354,50 @@
       "code": "Code on GitHub"
     },
     "by": "A portfolio project by Nacho Egea."
-  }
+  },
+  "searchError": "Street search is not responding. Try a neighbourhood or a postcode.",
+  "searchCp": "Postcode {cp}",
+  "searchCpMany": "Postcodes",
+  "searchCpUnknown": "We couldn't find homes with postcode {cp}",
+  "searchCpOutside": "Postcodes in the Community of Madrid start with 28",
+  "cpLabel": "Postcode",
+  "locate": "Use my location",
+  "locateError": "We couldn't work out where you are. Type your street or postcode.",
+  "locateOutside": "Your location is outside the Community of Madrid",
+  "introOpen": "Help me choose",
+  "introTitle": "What do you want from the place you live?",
+  "introText": "Pick up to three things and we'll show you the areas in the Community of Madrid that fit best. You can fine-tune it later.",
+  "introSkip": "Go straight to the map",
+  "introGo": "Show my areas",
+  "introTiles": {
+    "alquiler": "Affordable rent",
+    "aire": "Clean air",
+    "transporte": "Good transport",
+    "ruido": "Little noise",
+    "verde": "Green spaces",
+    "servicios": "Shops and services"
+  },
+  "filtersTitle": "Filter the areas",
+  "filterWhere": "Where",
+  "where": {
+    "all": "Whole region",
+    "capital": "Madrid city",
+    "muni": "Other towns"
+  },
+  "budget": "Maximum rent",
+  "budgetAny": "No limit",
+  "budgetValue": "€{e}/month",
+  "budgetSize": "For a flat of",
+  "budgetFit": "{n} of {total} areas fit.",
+  "budgetNote": "Estimated from the median rent declared in 2024. Current listings usually ask for more.",
+  "budgetZone": "≈ €{e}/month for a {m} m² flat",
+  "outBudget": "It is above your maximum rent.",
+  "outWhere": "It is outside the area you chose in the filters.",
+  "outNoRent": "There is no rent data here, so we can't check your budget.",
+  "noResults": "No area meets your filters. Raise the maximum rent or widen the search.",
+  "clearFilters": "Clear filters",
+  "exploreTitle": "Compare fit and data in a chart",
+  "rankFiltered": "Number {n} of {total} areas that meet your filters",
+  "topbar": "Your no. 1: {z}",
+  "topbarSee": "See all 5"
 }

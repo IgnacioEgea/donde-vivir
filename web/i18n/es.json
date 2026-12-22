@@ -4,12 +4,11 @@
   "subtitle": "Dinos qué te importa y te enseñamos qué barrios y municipios de la Comunidad de Madrid encajan contigo.",
   "language": "EN",
   "languageName": "English",
-  "searchPlaceholder": "Busca tu barrio, municipio o dirección",
+  "searchPlaceholder": "Barrio, municipio, calle o código postal",
   "searchPlaces": "Direcciones",
   "searchLoading": "Buscando direcciones…",
   "searchOutside": "Esa dirección está fuera de la Comunidad de Madrid",
   "searchEmpty": "Sin resultados",
-  "profilesTitle": "Empieza por un perfil",
   "profiles": {
     "equilibrado": "Equilibrado",
     "ahorro": "Ahorrar",
@@ -18,18 +17,58 @@
     "calma": "Tranquilidad"
   },
   "weightsTitle": "¿Qué te importa?",
-  "levels": ["Nada", "Poco", "Bastante", "Mucho"],
-  "levelsLong": ["No me importa", "Me importa poco", "Me importa bastante", "Me importa mucho"],
+  "levels": [
+    "Nada",
+    "Poco",
+    "Bastante",
+    "Mucho"
+  ],
+  "levelsLong": [
+    "No me importa",
+    "Me importa poco",
+    "Me importa bastante",
+    "Me importa mucho"
+  ],
   "criteria": {
-    "alquiler": { "name": "Alquiler", "unit": "€/m² al mes", "hint": "Más barato, mejor" },
-    "aire": { "name": "Calidad del aire", "unit": "µg/m³ de NO₂", "hint": "Menos contaminación" },
-    "transporte": { "name": "Transporte público", "unit": "salidas/h cerca de casa", "hint": "Más frecuencia cerca" },
-    "ruido": { "name": "Ruido", "unit": "% del suelo residencial > 65 dB", "hint": "Más tranquilo, mejor" },
-    "verde": { "name": "Zonas verdes", "unit": "m² por habitante", "hint": "Más parque cerca" },
-    "servicios": { "name": "Servicios", "unit": "índice 0-100", "hint": "Tiendas, salud, colegios" }
+    "alquiler": {
+      "name": "Alquiler",
+      "unit": "€/m² al mes",
+      "hint": "Más barato",
+      "short": "Alquiler"
+    },
+    "aire": {
+      "name": "Calidad del aire",
+      "unit": "µg/m³ de NO₂",
+      "hint": "Más limpio",
+      "short": "Aire"
+    },
+    "transporte": {
+      "name": "Transporte público",
+      "unit": "salidas/h cerca de casa",
+      "hint": "Más frecuente",
+      "short": "Transporte"
+    },
+    "ruido": {
+      "name": "Ruido",
+      "unit": "% del suelo residencial > 65 dB",
+      "hint": "Más silencio",
+      "short": "Ruido"
+    },
+    "verde": {
+      "name": "Zonas verdes",
+      "unit": "m² por habitante",
+      "hint": "Más parque",
+      "short": "Zonas verdes"
+    },
+    "servicios": {
+      "name": "Servicios",
+      "unit": "índice 0-100",
+      "hint": "Más cerca",
+      "short": "Servicios"
+    }
   },
   "top5": "Tus 5 zonas",
-  "top5Note": "Sin contar zonas casi sin viviendas.",
+  "top5Note": "Cada color es lo que aporta un criterio a la nota. No cuentan las zonas casi sin viviendas.",
   "scatterTitle": "Encaje frente a",
   "scatterX": "Eje horizontal",
   "scatterHigher": "más es mejor",
@@ -54,10 +93,24 @@
   "tipoWords": {
     "and": " y ",
     "average": "en la media",
-    "strong": { "alquiler": "asequible", "aire": "aire limpio", "transporte": "bien conectado", "ruido": "tranquilo", "verde": "verde", "servicios": "con servicios" },
-    "weak": { "alquiler": "caro", "aire": "más contaminación", "transporte": "peor conectado", "ruido": "ruidoso", "verde": "poco verde", "servicios": "menos servicios" }
+    "strong": {
+      "alquiler": "asequible",
+      "aire": "aire limpio",
+      "transporte": "bien conectado",
+      "ruido": "tranquilo",
+      "verde": "verde",
+      "servicios": "con servicios"
+    },
+    "weak": {
+      "alquiler": "caro",
+      "aire": "más contaminación",
+      "transporte": "peor conectado",
+      "ruido": "ruidoso",
+      "verde": "poco verde",
+      "servicios": "menos servicios"
+    }
   },
-  "vsMean": "vs. media de la Comunidad",
+  "vsMean": "vs. la media",
   "better": "mejor",
   "worse": "peor",
   "same": "en la media",
@@ -96,20 +149,69 @@
     "title": "Cómo se calcula el encaje",
     "lead": "Cada barrio de la capital y cada municipio de la Comunidad de Madrid tiene seis indicadores sacados de datos abiertos. Tú decides cuánto pesa cada uno y el mapa se recalcula en tu navegador.",
     "steps": [
-      { "h": "1. Un indicador por criterio", "p": "Todo se calcula en las 4.417 secciones censales de la Comunidad y se agrega a 131 barrios de la capital y 178 municipios con una media ponderada por población: así el valor describe dónde vive la gente y no el término municipal entero, que en la sierra es sobre todo monte. Cada criterio queda en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto." },
-      { "h": "2. Escala de 0 a 100", "p": "Los valores se recortan a los percentiles 5 y 95, para que una zona atípica no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor." },
-      { "h": "3. Tus pesos", "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje es la media de los seis indicadores ponderada con esos pesos. Si todo está en «nada», cuentan igual." },
-      { "h": "4. Top 5 y colores", "p": "El top 5 son las cinco zonas con más encaje, sin contar las de menos de 500 habitantes por km² de suelo residencial, que se ven rayadas en el mapa. La densidad se mide sobre el suelo residencial de cada sección (OpenStreetMap), no sobre toda su superficie, para que un parque o un monte no hagan pasar por vacío un barrio habitado. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de las zonas." }
+      {
+        "h": "1. Un indicador por criterio",
+        "p": "Todo se calcula en las 4.417 secciones censales de la Comunidad y se agrega a 131 barrios de la capital y 178 municipios con una media ponderada por población: así el valor describe dónde vive la gente y no el término municipal entero, que en la sierra es sobre todo monte. Cada criterio queda en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto."
+      },
+      {
+        "h": "2. Escala de 0 a 100",
+        "p": "Los valores se recortan a los percentiles 5 y 95, para que una zona atípica no aplaste al resto, y se escalan de 0 a 100. En alquiler, aire y ruido la escala se invierte: 100 es siempre lo mejor."
+      },
+      {
+        "h": "3. Tus pesos",
+        "p": "Cada criterio tiene cuatro niveles de importancia: nada (0), poco (1), bastante (2) y mucho (3). El encaje es la media de los seis indicadores ponderada con esos pesos. Si todo está en «nada», cuentan igual."
+      },
+      {
+        "h": "4. Top 5 y colores",
+        "p": "El top 5 son las cinco zonas con más encaje, sin contar las de menos de 500 habitantes por km² de suelo residencial, que se ven rayadas en el mapa. La densidad se mide sobre el suelo residencial de cada sección (OpenStreetMap), no sobre toda su superficie, para que un parque o un monte no hagan pasar por vacío un barrio habitado. Los colores del mapa son quintiles: cada tono agrupa a una quinta parte de las zonas."
+      },
+      {
+        "h": "5. Filtro de alquiler",
+        "p": "El alquiler mensual se estima multiplicando la mediana de €/m² de la zona por el tamaño de piso que elijas. Las zonas que se pasan de tu máximo, o que no tienen dato, se atenúan en el mapa y salen del top 5."
+      },
+      {
+        "h": "6. Códigos postales",
+        "p": "Un código postal no coincide con un barrio. En la capital se cuentan las direcciones oficiales de cada código que caen en cada barrio; en el resto se usa GeoNames, contrastado con OpenStreetMap. El buscador ordena las zonas de más a menos direcciones."
+      }
     ],
     "tableTitle": "Indicadores y fuentes",
-    "tableHead": ["Criterio", "Indicador", "Fuente", "Mejor si"],
+    "tableHead": [
+      "Criterio",
+      "Indicador",
+      "Fuente",
+      "Mejor si"
+    ],
     "rows": {
-      "alquiler": ["Mediana del alquiler en €/m² al mes, por sección censal (o del municipio si la sección no tiene dato), agregada con la población", "SERPAVI 2024, Ministerio de Vivienda", "Más bajo"],
-      "aire": ["Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)", "Calidad del aire, datos horarios del Ayuntamiento de Madrid y de la Red de la Comunidad de Madrid", "Más bajo"],
-      "transporte": ["Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro, metro ligero y cercanías) de donde vive la gente de cada sección", "GTFS de EMT y CRTM", "Más alto"],
-      "ruido": ["Porcentaje del suelo residencial con Lden de 65 dB o más", "Mapa Estratégico de Ruido 2021 del Ayuntamiento; fuera de la capital, mapas estratégicos del MITECO de carreteras, ferrocarriles y aeropuertos", "Más bajo"],
-      "verde": ["m² de zona verde por habitante, contando parques dentro de la sección o a menos de 300 m", "OpenStreetMap e INE", "Más alto"],
-      "servicios": ["Supermercados, farmacias, centros de salud, colegios y mercados a menos de 1 km de casa; cada categoría se escala por separado y se promedian", "OpenStreetMap", "Más alto"]
+      "alquiler": [
+        "Mediana del alquiler en €/m² al mes, por sección censal (o del municipio si la sección no tiene dato), agregada con la población",
+        "SERPAVI 2024, Ministerio de Vivienda",
+        "Más bajo"
+      ],
+      "aire": [
+        "Media anual de NO₂ (µg/m³), interpolada entre estaciones por distancia inversa (IDW)",
+        "Calidad del aire, datos horarios del Ayuntamiento de Madrid y de la Red de la Comunidad de Madrid",
+        "Más bajo"
+      ],
+      "transporte": [
+        "Salidas por hora en hora punta laborable (7-9 h) de paradas a menos de 500 m (bus) u 800 m (metro, metro ligero y cercanías) de donde vive la gente de cada sección",
+        "GTFS de EMT y CRTM",
+        "Más alto"
+      ],
+      "ruido": [
+        "Porcentaje del suelo residencial con Lden de 65 dB o más",
+        "Mapa Estratégico de Ruido 2021 del Ayuntamiento; fuera de la capital, mapas estratégicos del MITECO de carreteras, ferrocarriles y aeropuertos",
+        "Más bajo"
+      ],
+      "verde": [
+        "m² de zona verde por habitante, contando parques dentro de la sección o a menos de 300 m",
+        "OpenStreetMap e INE",
+        "Más alto"
+      ],
+      "servicios": [
+        "Supermercados, farmacias, centros de salud, colegios y mercados a menos de 1 km de casa; cada categoría se escala por separado y se promedian",
+        "OpenStreetMap",
+        "Más alto"
+      ]
     },
     "whyNo2": "¿Por qué NO₂ y no partículas? Es el contaminante que miden todas las estaciones y el que más cambia de una zona a otra. Las PM2,5 solo se miden en unas pocas estaciones.",
     "limitsTitle": "Limitaciones",
@@ -191,6 +293,10 @@
         "La ficha dice «10,4 €/m², un 26 % menos que la media», no «alquiler: 74». Un número con unidades se entiende y se puede comprobar."
       ],
       [
+        "Un color por criterio",
+        "Alquiler, aire, transporte, ruido, zonas verdes y servicios tienen siempre el mismo color en los pesos, el mapa, la ficha y el comparador. La nota es una barra apilada con esos colores: se ve de qué está hecha sin leer un número. El orden se comprobó para personas con daltonismo y cada color va con su icono."
+      ],
+      [
         "La nota se explica sola",
         "Cada criterio muestra cuántos puntos aporta con tus pesos, y una frase resume qué suma y qué resta."
       ],
@@ -248,5 +354,50 @@
       "code": "Código en GitHub"
     },
     "by": "Un proyecto de portfolio de Nacho Egea."
-  }
+  },
+  "searchError": "El buscador de calles no responde. Prueba con el barrio o el código postal.",
+  "searchCp": "Código postal {cp}",
+  "searchCpMany": "Códigos postales",
+  "searchCpUnknown": "No encontramos viviendas con el código {cp}",
+  "searchCpOutside": "Los códigos postales de la Comunidad de Madrid empiezan por 28",
+  "cpLabel": "CP",
+  "locate": "Usar mi ubicación",
+  "locateError": "No hemos podido saber dónde estás. Escribe tu calle o tu código postal.",
+  "locateOutside": "Tu ubicación está fuera de la Comunidad de Madrid",
+  "introOpen": "Ayúdame a elegir",
+  "introTitle": "¿Qué le pides al sitio donde vives?",
+  "introText": "Elige hasta tres cosas y te enseñamos las zonas de la Comunidad de Madrid que mejor encajan. Luego puedes afinarlo.",
+  "introSkip": "Ver el mapa sin elegir",
+  "introGo": "Ver mis zonas",
+  "introTiles": {
+    "alquiler": "Alquiler asequible",
+    "aire": "Aire limpio",
+    "transporte": "Buen transporte",
+    "ruido": "Poco ruido",
+    "verde": "Zonas verdes",
+    "servicios": "Tiendas y servicios"
+  },
+  "filtersTitle": "Filtra las zonas",
+  "filterWhere": "Dónde",
+  "where": {
+    "all": "Toda la Comunidad",
+    "capital": "Madrid capital",
+    "muni": "Otros municipios"
+  },
+  "budget": "Alquiler máximo",
+  "budgetAny": "Sin límite",
+  "budgetValue": "{e} €/mes",
+  "budgetSize": "Para un piso de",
+  "budgetFit": "Encajan {n} de {total} zonas.",
+  "budgetNote": "Estimado con el alquiler mediano declarado en 2024. Los anuncios de hoy suelen pedir más.",
+  "budgetZone": "≈ {e} €/mes un piso de {m} m²",
+  "outBudget": "Queda por encima de tu alquiler máximo.",
+  "outWhere": "Queda fuera de la zona que has elegido en los filtros.",
+  "outNoRent": "No tiene dato de alquiler, así que no podemos comprobar tu presupuesto.",
+  "noResults": "Ninguna zona cumple tus filtros. Sube el alquiler máximo o amplía la búsqueda.",
+  "clearFilters": "Quitar filtros",
+  "exploreTitle": "Compara encaje y datos en un gráfico",
+  "rankFiltered": "Puesto {n} de {total} zonas que cumplen tus filtros",
+  "topbar": "Tu nº 1: {z}",
+  "topbarSee": "Ver las 5"
 }

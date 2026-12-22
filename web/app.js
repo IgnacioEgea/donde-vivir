@@ -2,7 +2,7 @@
 // Sin build: MapLibre se carga desde CDN en index.html; el resto son módulos ES.
 
 import {
-  CRITERIA, $, getJSON, esc, initialLang, loadLang, numberFormatter, dateFormatter,
+  CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, localGet, localSet, numberFormatter, dateFormatter,
 } from "./common.js";
 
 // true = "más alto es mejor" en el valor real (para decir si la diferencia con la media es buena)
@@ -18,6 +18,10 @@ const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
 const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const AIR_FAR_M = 2000; // a partir de aquí la ficha avisa de que el aire es poco fiable
 const MAX_COMPARE = 3;
+// Filtro de alquiler: importe mensual de un piso de `size` m². En BUDGET_MAX no hay límite
+const BUDGET_MIN = 300, BUDGET_MAX = 1600, BUDGET_STEP = 50;
+const SIZES = [40, 55, 70, 90, 110], SIZE_DEFAULT = 70;
+const WHERE = ["all", "capital", "muni"];
 // Tipos de barrio (k-means): paleta categórica validada (orden fijo, no se recicla)
 const TIPO_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
 const TIPO_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
@@ -31,6 +35,8 @@ const state = {
   byId: new Map(), scores: new Map(), ranking: [], eligible: [], meanNorm: {},
   selected: null, hovered: null, compare: [],
   view: "score", // "score" = encaje; o un criterio para colorear el mapa con su valor real
+  budget: null, size: SIZE_DEFAULT, where: "all", // filtros
+  cps: null, zoneCps: new Map(), cpShown: [], // código postal → zonas, zona → códigos, zonas marcadas
   scatterX: "alquiler", // eje X del gráfico de dispersión
 };
 let fmt = numberFormatter(state.lang);
@@ -42,7 +48,8 @@ let fmtDate = dateFormatter(state.lang);
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const isDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
-const ramp = () => ["--s1", "--s2", "--s3", "--s4", "--s5"].map(cssVar);
+// Rampa de 5 tonos: azul para el encaje y el color propio de cada criterio para sus valores
+const ramp = (view = "score") => [1, 2, 3, 4, 5].map((i) => cssVar(view === "score" ? `--s${i}` : `--${view}-${i}`));
 const props = (id) => state.byId.get(id).properties;
 const tpl = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
@@ -59,12 +66,43 @@ export function score(p, weights) {
   return den ? Math.round((num / den) * 10) / 10 : null;
 }
 
+// Qué aporta cada criterio a la nota: la nota es Σ w·n / Σ w, así que cada uno suma w·n / Σ w puntos
+// (y deja de sumar w·(100 − n) / Σ w). Misma regla que score(): sin pesos, todos cuentan igual.
+function contributions(p) {
+  let ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : state.weights[c] || 0]));
+  if (CRITERIA.every((c) => !state.weights[c])) ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : 1]));
+  const W = Object.values(ws).reduce((a, b) => a + b, 0) || 1;
+  return {
+    active: CRITERIA.filter((c) => ws[c] > 0),
+    adds: (c) => ws[c] * (p[`${c}_norm`] ?? 0) / W,
+    misses: (c) => ws[c] * (100 - (p[`${c}_norm`] ?? 0)) / W,
+  };
+}
+// La nota como barra apilada: un color por criterio, y el largo total es la nota
+function stackBar(id) {
+  const { active, adds } = contributions(props(id));
+  const txt = active.map((c) => `${state.t.criteria[c].name} ${fmt(adds(c), 0)}`).join(" · ");
+  return `<span class="stack" role="img" aria-label="${esc(txt)}" title="${esc(txt)}">${
+    active.map((c) => `<i data-k="${c}" style="width:${adds(c).toFixed(1)}%"></i>`).join("")}</span>`;
+}
+
+// ------------------------------------------------------------------ filtros
+const hasFilters = () => state.budget != null || state.where !== "all";
+const rentFor = (p) => p.alquiler_valor == null ? null : Math.round(p.alquiler_valor * state.size / 10) * 10;
+// Por qué una zona queda fuera de los filtros (null = los cumple)
+function filteredOut(p) {
+  if (state.where !== "all" && (state.where === "capital") !== (p.tipo_zona !== "municipio")) return "outWhere";
+  if (state.budget == null) return null;
+  const rent = rentFor(p);
+  return rent == null ? "outNoRent" : rent > state.budget ? "outBudget" : null;
+}
+
 function recompute() {
   state.scores.clear();
   for (const f of state.data.features) state.scores.set(f.properties.barrio_id, score(f.properties, state.weights));
   state.ranking = [...state.scores.entries()].filter(([, s]) => s != null)
     .sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  state.eligible = state.ranking.filter((id) => !props(id).baja_densidad);
+  state.eligible = state.ranking.filter((id) => !props(id).baja_densidad && !filteredOut(props(id)));
 }
 
 // Valor que colorea el mapa: el encaje o el valor real del criterio elegido
@@ -89,7 +127,7 @@ function tipoName(j) {
   return txt.charAt(0).toUpperCase() + txt.slice(1);
 }
 // En la rampa, más oscuro (o más luminoso en modo oscuro) = mejor; si "más bajo es mejor" se invierte
-const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp().reverse() : ramp();
+const viewRamp = (view = state.view) => view !== "score" && !HIGHER_IS_BETTER[view] ? ramp(view).reverse() : ramp(view);
 
 // Cortes por quintiles del valor actual → 5 clases de color
 function breaks(view = state.view) {
@@ -112,7 +150,8 @@ function viewColor(id) {
 }
 
 // ------------------------------------------------------------------ URL (enlace compartible)
-// #w=232122&b=171&c=171,045 → pesos en el orden de CRITERIA, barrio abierto, comparador
+// #w=232122&b=171&c=171,045&p=900&m=70&z=capital → pesos en el orden de CRITERIA, barrio abierto,
+// comparador, alquiler máximo, m² del piso y ámbito
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const w = h.get("w");
@@ -121,6 +160,10 @@ function readHash() {
   state.compare = c;
   const v = h.get("v");
   state.view = CRITERIA.includes(v) || v === "tipo" ? v : "score";
+  const eur = Number(h.get("p"));
+  state.budget = eur >= BUDGET_MIN && eur < BUDGET_MAX ? eur : null;
+  state.size = SIZES.includes(Number(h.get("m"))) ? Number(h.get("m")) : SIZE_DEFAULT;
+  state.where = WHERE.includes(h.get("z")) ? h.get("z") : "all";
   const b = h.get("b");
   return b && state.byId.has(b) ? b : null;
 }
@@ -130,6 +173,9 @@ function writeHash() {
   if (state.selected) h.set("b", state.selected);
   if (state.compare.length) h.set("c", state.compare.join(","));
   if (state.view !== "score") h.set("v", state.view);
+  if (state.budget != null) h.set("p", state.budget);
+  if (state.size !== SIZE_DEFAULT) h.set("m", state.size);
+  if (state.where !== "all") h.set("z", state.where);
   history.replaceState(null, "", `#${h.toString().replace(/%2C/g, ",")}`);
 }
 
@@ -157,7 +203,10 @@ const cardAtSide = () => !isMobile() && map.getContainer().clientWidth >= CARD_S
 function mapPadding() {
   const pad = { top: 40, bottom: 40, left: 40, right: 40 };
   if (isMobile()) Object.assign(pad, { top: 16, bottom: 16, left: 16, right: 16 });
-  if (state.selected == null) return pad;
+  if (state.selected == null) {
+    if (cardAtSide()) Object.assign(pad, { top: 90, right: 370 }); // deja libre el panel de resultados
+    return pad;
+  }
   if (cardAtSide()) pad.right = 400;
   else {
     // Deja libre la parte del mapa que tapa la ficha (hoja inferior)
@@ -186,7 +235,8 @@ function initMap() {
   map = new maplibregl.Map({
     container: "map",
     style: isDark() ? STYLE_DARK : STYLE_LIGHT,
-    bounds: dataBounds(), fitBoundsOptions: { padding: 24 },
+    bounds: dataBounds(),
+    fitBoundsOptions: { padding: $("#map").clientWidth >= CARD_SIDE_MIN_W ? { top: 90, right: 360, bottom: 24, left: 24 } : { top: 60, right: 24, bottom: 24, left: 24 } },
     minZoom: 6, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
     attributionControl: { compact: true, customAttribution: "Datos: Ayto. de Madrid, MIVAU, CRTM, EMT, © OpenStreetMap" },
   });
@@ -228,7 +278,7 @@ function addLayers() {
   const under = labelBefore(), over = labelBefore();
   map.addLayer({ id: "barrios-fill", type: "fill", source: "barrios",
     filter: ["!=", ["get", "baja_densidad"], true],
-    paint: { "fill-opacity": 0.82, "fill-opacity-transition": { duration: 0 } } }, under);
+    paint: { "fill-opacity": ["case", ["boolean", ["feature-state", "out"], false], 0.14, ["boolean", ["feature-state", "dim"], false], 0.3, 0.82], "fill-opacity-transition": { duration: 0 } } }, under);
   // Zonas casi sin viviendas: fondo neutro rayado (no compiten por el top 5)
   map.addLayer({ id: "barrios-low", type: "fill", source: "barrios",
     filter: ["==", ["get", "baja_densidad"], true], paint: { "fill-color": cssVar("--surface-2"), "fill-opacity": 0.9 } }, under);
@@ -239,10 +289,13 @@ function addLayers() {
   if (state.distritos) map.addLayer({ id: "distritos-line", type: "line", source: "distritos",
     paint: { "line-color": cssVar("--map-district"), "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.1, 14, 2.4] } }, over);
   map.addLayer({ id: "barrios-focus", type: "line", source: "barrios",
-    paint: { "line-color": cssVar("--ink"),
+    paint: { "line-color": ["case", ["all", ["boolean", ["feature-state", "cp"], false],
+        ["!", ["boolean", ["feature-state", "selected"], false]]], cssVar("--cp"), cssVar("--ink")],
       "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 3,
+        ["boolean", ["feature-state", "cp"], false], 3,
         ["boolean", ["feature-state", "hover"], false], 1.8, 0] } });
   paint();
+  markCp(state.cpShown);
   if (state.selected) map.setFeatureState({ source: "barrios", id: state.selected }, { selected: true });
 
   const tip = $("#tooltip");
@@ -257,7 +310,9 @@ function addLayers() {
       <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
       ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
         ? `${v == null ? "–" : fmt(v, DECIMALS[state.view])}<small>${esc(crit.unit)}</small>`
-        : fmt(v, 0)}</span>`}`;
+        : fmt(v, 0)}</span>`}
+      ${state.view === "score" && v != null ? stackBar(f.id) : ""}
+      ${filteredOut(p) ? `<span class="tooltip__out">${esc(state.t[filteredOut(p)])}</span>` : ""}`;
     map.getCanvas().style.cursor = "pointer";
   });
   map.on("mouseleave", HIT, () => { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
@@ -272,7 +327,7 @@ function paint() {
   if (!map?.getLayer("barrios-fill")) return;
   for (const id of state.byId.keys()) {
     const v = viewValue(id);
-    map.setFeatureState({ source: "barrios", id }, { v: v ?? 0, nodata: v == null });
+    map.setFeatureState({ source: "barrios", id }, { v: v ?? 0, nodata: v == null, out: !!filteredOut(props(id)) });
   }
   if (state.view === "tipo") {
     map.setPaintProperty("barrios-fill", "fill-color", ["match", ["coalesce", ["get", "tipo"], -1],
@@ -324,7 +379,7 @@ function flyTo(id) {
 function renderProfiles() {
   const box = $("#profiles");
   box.innerHTML = Object.keys(PROFILES).map((k) =>
-    `<button type="button" class="chip" data-p="${k}">${esc(state.t.profiles[k])}</button>`).join("");
+    `<button type="button" class="chip" data-p="${k}">${icon(k, 15)}${esc(state.t.profiles[k])}</button>`).join("");
   box.onclick = (e) => {
     const b = e.target.closest("button[data-p]");
     if (!b) return;
@@ -345,8 +400,9 @@ function renderWeights() {
   const box = $("#weights");
   box.innerHTML = CRITERIA.map((c) => {
     const crit = state.t.criteria[c];
-    return `<div class="weight">
-      <div class="weight__label" title="${esc(crit.hint)}"><span class="weight__name">${esc(crit.name)}</span></div>
+    return `<div class="weight" data-k="${c}">
+      <div class="weight__label"><span class="k-icon">${icon(c)}</span>
+        <span class="weight__name">${esc(crit.short)}<small>${esc(crit.hint)}</small></span></div>
       <div class="seg" role="radiogroup" aria-label="${esc(crit.name)}">
         ${state.t.levels.map((l, i) => `<button type="button" role="radio" data-c="${c}" data-v="${i}"
           aria-checked="${state.weights[c] === i}" tabindex="${state.weights[c] === i ? 0 : -1}"
@@ -372,18 +428,81 @@ function renderWeights() {
 }
 
 function renderTop5() {
-  const ol = $("#top5");
-  ol.innerHTML = state.eligible.slice(0, 5).map((id, i) => {
-    const p = props(id), s = state.scores.get(id);
-    return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
-      <span class="rank">${i + 1}</span>
-      <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span></span>
-      <span class="top5__score"><span class="val">${fmt(s, 0)}</span>
-        <span class="meter"><span style="width:${s}%;background:${classColor(s)}"></span></span></span>
-    </button></li>`;
-  }).join("");
-  ol.onclick = (e) => { const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id, true); };
+  const ol = $("#top5"), t = state.t;
+  $("#top5-note").textContent = t.top5Note;
+  $("#top5-note").hidden = !state.eligible.length;
+  if (!state.eligible.length) {
+    ol.innerHTML = `<li class="top5__empty">${esc(t.noResults)}
+      <button type="button" class="btn" data-clear>${esc(t.clearFilters)}</button></li>`;
+  } else {
+    ol.innerHTML = state.eligible.slice(0, 5).map((id, i) => {
+      const p = props(id), s = state.scores.get(id);
+      return `<li><button type="button" data-id="${id}" aria-current="${id === state.selected}">
+        <span class="rank">${i + 1}</span>
+        <span class="top5__name">${esc(p.nombre)}<span class="dist">${esc(zoneSub(p))}</span></span>
+        <span class="val">${fmt(s, 0)}</span>
+        ${stackBar(id)}
+      </button></li>`;
+    }).join("");
+  }
+  ol.onclick = (e) => {
+    if (e.target.closest("[data-clear]")) { clearFilters(); return; }
+    const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id, true);
+  };
+  renderTopbar();
 }
+
+// En móvil las 5 zonas quedan fuera de la pantalla al tocar los pesos: una barra fija enseña la primera
+let resultsVisible = true;
+function renderTopbar() {
+  const bar = $("#topbar"), first = state.eligible[0];
+  bar.hidden = !isMobile() || resultsVisible || !first || state.selected != null || state.compare.length > 0;
+  if (bar.hidden) return;
+  bar.innerHTML = `<span class="topbar__txt">${esc(tpl(state.t.topbar, { z: props(first).nombre }))}</span>
+    <b>${fmt(state.scores.get(first), 0)}</b><span class="topbar__go">${esc(state.t.topbarSee)}</span>`;
+}
+
+function renderFilters() {
+  const t = state.t, box = $("#filters");
+  box.innerHTML = `
+    <div class="seg seg--3" role="radiogroup" aria-label="${esc(t.filterWhere)}">${WHERE.map((w) =>
+      `<button type="button" role="radio" data-w="${w}" aria-checked="${state.where === w}" tabindex="${state.where === w ? 0 : -1}">${esc(t.where[w])}</button>`).join("")}</div>
+    <div class="budget" data-k="alquiler">
+      <div class="budget__head"><label for="budget">${esc(t.budget)}</label><output id="budget-out" for="budget"></output></div>
+      <input type="range" id="budget" min="${BUDGET_MIN}" max="${BUDGET_MAX}" step="${BUDGET_STEP}" value="${state.budget ?? BUDGET_MAX}">
+      <div class="budget__foot"><label for="budget-size">${esc(t.budgetSize)}</label>
+        <select id="budget-size" class="select">${SIZES.map((m) => `<option value="${m}" ${m === state.size ? "selected" : ""}>${m} m²</option>`).join("")}</select></div>
+    </div>
+    <p class="fine" id="filters-note"></p>`;
+  const range = $("#budget");
+  range.oninput = () => { const v = Number(range.value); state.budget = v >= BUDGET_MAX ? null : v; update(); };
+  $("#budget-size").onchange = (e) => { state.size = Number(e.target.value); update(); };
+  const setWhere = (b) => {
+    state.where = b.dataset.w;
+    box.querySelectorAll("[data-w]").forEach((x) => { x.setAttribute("aria-checked", x === b); x.tabIndex = x === b ? 0 : -1; });
+    update();
+    // El mapa encuadra el ámbito elegido
+    if (state.selected == null) fitZones([...state.byId.keys()].filter((id) => filteredOut(props(id)) !== "outWhere"));
+  };
+  const seg = box.firstElementChild;
+  seg.onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) setWhere(b); };
+  seg.onkeydown = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest("[data-w]");
+    if (!step || !b) return;
+    e.preventDefault();
+    const nb = seg.children[Math.min(WHERE.length - 1, Math.max(0, WHERE.indexOf(b.dataset.w) + step))];
+    nb.focus(); setWhere(nb);
+  };
+}
+function markFilters() {
+  const t = state.t, range = $("#budget"), txt = state.budget == null ? t.budgetAny : tpl(t.budgetValue, { e: fmt(state.budget, 0) });
+  $("#budget-out").textContent = txt;
+  range.setAttribute("aria-valuetext", txt);
+  range.style.setProperty("--pct", `${((state.budget ?? BUDGET_MAX) - BUDGET_MIN) / (BUDGET_MAX - BUDGET_MIN) * 100}%`);
+  const total = state.ranking.filter((id) => !props(id).baja_densidad).length;
+  $("#filters-note").textContent = [hasFilters() ? tpl(t.budgetFit, { n: state.eligible.length, total }) : "", state.budget != null ? t.budgetNote : ""].join(" ").trim();
+}
+function clearFilters() { state.budget = null; state.where = "all"; renderFilters(); update(); }
 
 function renderLegend() {
   const t = state.t, view = state.view, crit = t.criteria[view];
@@ -397,7 +516,7 @@ function renderLegend() {
       <p class="legend__note">${esc(t.tiposNote)}</p>`;
     return;
   }
-  $(".legend__title").textContent = crit ? `${crit.name} · ${crit.unit}` : t.legend;
+  $(".legend__title").innerHTML = crit ? `<span class="k-icon k-icon--sm" data-k="${view}">${icon(view, 13)}</span><span>${esc(crit.name)}<small>${esc(crit.unit)}</small></span>` : esc(t.legend);
   $(".legend__ramp").innerHTML = viewRamp().map((c) => `<span style="background:${c}"></span>`).join("");
   const ends = $(".legend__ends");
   if (!crit) {
@@ -414,14 +533,16 @@ function renderViews() {
   const box = $("#views"), t = state.t;
   box.setAttribute("aria-label", t.viewLabel);
   const views = ["score", ...CRITERIA, ...(hasTipos() ? ["tipo"] : [])];
-  const label = (v) => v === "score" ? t.viewScore : v === "tipo" ? t.viewTipos : t.criteria[v].name;
+  if (state.view !== "score" && state.view !== "tipo") state.scatterX = state.view; // el gráfico sigue al mapa
+  const label = (v) => v === "score" ? t.viewScore : v === "tipo" ? t.viewTipos : t.criteria[v].short;
   box.innerHTML = views.map((v) => `<button type="button" role="radio" data-v="${v}"
-    class="${v === "tipo" ? "views__tipo" : ""}" aria-checked="${state.view === v}">${esc(label(v))}</button>`).join("");
+    class="${v === "tipo" ? "views__tipo" : ""}" data-k="${v}" aria-checked="${state.view === v}">${icon(v, 15)}${esc(label(v))}</button>`).join("");
   box.onclick = (e) => {
     const b = e.target.closest("button[data-v]");
     if (!b || b.dataset.v === state.view) return;
     state.view = b.dataset.v;
     box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
+    if (CRITERIA.includes(state.view)) { state.scatterX = state.view; renderScatter(); }
     paint(); writeHash();
   };
   const on = box.querySelector('[aria-checked="true"]');
@@ -448,6 +569,7 @@ function renderScatter() {
   $("#scatter-title").textContent = t.scatterTitle;
 
   const ids = state.eligible.filter((id) => props(id)[`${xc}_valor`] != null);
+  if (ids.length < 3) { box.innerHTML = `<p class="fine">${esc(t.noResults)}</p>`; return; }
   const W = box.clientWidth || 360, H = 230, m = { l: 34, r: 14, t: 16, b: 34 };
   const xs = ids.map((id) => props(id)[`${xc}_valor`]);
   // Recorte a p2-p98 para que un atípico no aplaste la nube (los de fuera se pegan al borde)
@@ -470,7 +592,7 @@ function renderScatter() {
   const dots = order.map((id) => {
     const p = props(id), s = state.scores.get(id);
     return `<circle class="sc-dot ${top5.has(id) ? "is-top" : ""}" data-id="${id}" cx="${X(p[`${xc}_valor`]).toFixed(1)}" cy="${Y(s).toFixed(1)}"
-      r="${top5.has(id) ? 5.5 : 4}" fill="${classColor(s)}"><title>${esc(p.nombre)} · ${fmt(p[`${xc}_valor`], DECIMALS[xc])} ${esc(t.criteria[xc].unit)} · ${esc(t.score)} ${fmt(s, 0)}</title></circle>`;
+      r="${top5.has(id) ? 5.5 : 4}" fill="var(--${xc})"><title>${esc(p.nombre)} · ${fmt(p[`${xc}_valor`], DECIMALS[xc])} ${esc(t.criteria[xc].unit)} · ${esc(t.score)} ${fmt(s, 0)}</title></circle>`;
   }).join("");
   const labels = state.eligible.slice(0, 5).map((id, i) => {
     const p = props(id);
@@ -500,9 +622,11 @@ function markScatter() {
 }
 
 // ------------------------------------------------------------------ buscador
-// Busca primero entre las zonas (barrio, distrito o municipio) y, a partir de 3 letras, también
-// direcciones y códigos postales con Photon (geocodificador abierto sobre OpenStreetMap). Al elegir una
-// dirección se pone un pin y se abre la ficha de la zona que la contiene.
+// - Código postal: se resuelve en el navegador con data/codigos-postales.json (qué zonas reparte cada uno).
+//   Photon no sirve para esto: con un código suelto devuelve calles cualesquiera.
+// - Texto: primero las zonas (barrio, distrito o municipio) y, desde 3 letras, calles y direcciones con
+//   Photon (geocodificador abierto sobre OpenStreetMap). Al elegir una dirección se pone un pin y se abre
+//   la ficha de la zona que la contiene.
 const PHOTON = "https://photon.komoot.io/api/";
 const CM_BBOX = [-4.58, 39.88, -3.05, 41.17]; // Comunidad de Madrid
 function norm(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
@@ -534,82 +658,144 @@ function placeLabel(pr) {
 }
 
 let pin;
-function showPlace(pt, label) {
+function showPlace(pt, label, outside = state.t.searchOutside) {
   const id = zoneAt(pt);
-  pin?.remove();
-  if (!id) { toast(state.t.searchOutside); return; }
+  pin?.remove(); markCp([]);
+  if (!id) { toast(outside); return; }
   const el = document.createElement("div");
   el.className = "addr-pin"; el.title = label;
   pin = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(pt).addTo(map);
   select(id, false);
   map.flyTo({ center: pt, zoom: Math.max(map.getZoom(), 13), padding: mapPadding(), duration: 800 });
 }
+// Marca en el mapa las zonas de un código postal: contorno grueso y el resto atenuado
+function markCp(ids) {
+  if (!ids.length && !state.cpShown.length) return;
+  state.cpShown = ids;
+  if (!map?.getLayer("barrios-focus")) return; // al cargar las capas se vuelve a llamar
+  for (const id of state.byId.keys()) {
+    const cp = ids.includes(id);
+    map.setFeatureState({ source: "barrios", id }, { cp, dim: ids.length > 0 && !cp });
+  }
+}
+function showCp(ids) { markCp(ids); fitZones(ids); }
+function fitZones(ids) {
+  const b = new maplibregl.LngLatBounds();
+  ids.forEach((id) => eachCoord(state.byId.get(id).geometry, (pt) => b.extend(pt)));
+  map.fitBounds(b, { padding: mapPadding(), maxZoom: 13, duration: 800 });
+}
+const cpZones = (cp) => (state.cps?.[cp] || []).filter((id) => state.byId.has(id));
+
 function initSearch() {
   const input = $("#search"), list = $("#search-list");
-  let items = [], places = [], active = -1, seq = 0, timer, loading = false;
-  const total = () => items.length + places.length;
+  // groups: [{ title, options: [{ kind: "zone"|"cp"|"place", … }] }]; las opciones se numeran seguidas
+  let groups = [], options = [], active = -1, seq = 0, timer, message = "", credit = false;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const zoneOption = (id) => ({ kind: "zone", id, main: props(id).nombre, sub: zoneSub(props(id)) });
+  const show = (gs, msg = "", withCredit = false) => {
+    groups = gs.filter((g) => g.options.length);
+    options = groups.flatMap((g) => g.options);
+    message = msg; credit = withCredit;
+    active = options.length ? Math.max(0, Math.min(active, options.length - 1)) : -1;
+    draw();
+  };
   const draw = () => {
-    const zones = items.map((id, i) => {
-      const p = props(id);
-      return `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}">
-        <span>${esc(p.nombre)}<small>${esc(zoneSub(p))}</small></span><b>${fmt(state.scores.get(id), 0)}</b></li>`;
-    }).join("");
-    const addr = places.map((pl, k) => {
-      const i = items.length + k;
-      return `<li role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === active}" class="search__place">
-        <span>${esc(pl.main)}<small>${esc(pl.sub)}</small></span></li>`;
-    }).join("");
-    const empty = !total() && !loading ? `<li class="search__empty">${esc(state.t.searchEmpty)}</li>` : "";
-    list.innerHTML = zones + (places.length ? `<li class="search__group" aria-hidden="true">${esc(state.t.searchPlaces)}</li>` + addr : "")
-      + (loading && !total() ? `<li class="search__empty">${esc(state.t.searchLoading)}</li>` : "") + empty
-      + (places.length ? `<li class="search__credit" aria-hidden="true">Photon · © OpenStreetMap</li>` : "");
+    let i = 0;
+    list.innerHTML = groups.map((g) => (g.title ? `<li class="search__group" role="presentation">${esc(g.title)}</li>` : "")
+      + g.options.map((o) => {
+        const n = i++;
+        return `<li role="option" id="opt-${n}" data-i="${n}" data-id="${esc(o.id ?? o.kind)}" aria-selected="${n === active}">
+          <span class="search__ico">${icon(o.kind === "cp" ? "cp" : "pin", 16)}</span>
+          <span class="search__txt">${esc(o.main)}<small>${esc(o.sub)}</small></span>${o.kind === "zone" ? `<b>${fmt(state.scores.get(o.id), 0)}</b>` : ""}</li>`;
+      }).join("")).join("")
+      + (message ? `<li class="search__empty" role="presentation">${esc(message)}</li>` : "")
+      + (credit ? `<li class="search__credit" role="presentation">Photon · © OpenStreetMap</li>` : "");
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-activedescendant", active >= 0 ? `opt-${active}` : "");
   };
-  const choose = (i) => {
-    const label = input.value;
-    input.value = ""; close(); input.blur();
-    if (i < items.length) { pin?.remove(); select(items[i], true); }
-    else { const pl = places[i - items.length]; showPlace(pl.pt, `${pl.main} ${pl.sub}`.trim() || label); }
+  const reset = () => { seq++; clearTimeout(timer); input.value = ""; close(); input.blur(); };
+  const choose = (o) => {
+    if (o.kind === "cp") { input.value = o.cp; active = -1; search(); return; }
+    reset();
+    if (o.kind === "zone") {
+      pin?.remove();
+      // Al elegir una zona de un código postal se mantienen marcadas las demás
+      if (!state.cpShown.includes(o.id)) markCp([]);
+      select(o.id, true);
+    } else showPlace(o.pt, `${o.main} ${o.sub}`.trim());
   };
-  async function geocode(q, my) {
-    const url = `${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`;
+
+  // Código postal completo → sus zonas (y se marcan en el mapa); incompleto → los que empiezan así
+  function searchCp(q) {
+    const t = state.t;
+    if (!"28".startsWith(q.slice(0, 2))) return show([], t.searchCpOutside);
+    if (q.length < 5) {
+      const cps = Object.keys(state.cps).filter((cp) => cp.startsWith(q) && cpZones(cp).length).slice(0, 7);
+      return show([{ title: t.searchCpMany, options: cps.map((cp) => ({
+        kind: "cp", cp, main: cp, sub: cpZones(cp).slice(0, 3).map((id) => props(id).nombre).join(", ") })) }],
+      cps.length ? "" : t.searchEmpty);
+    }
+    const zones = cpZones(q);
+    if (!zones.length) return show([], tpl(t.searchCpUnknown, { cp: q }));
+    if (map?.getLayer("barrios-focus")) showCp(zones);
+    show([{ title: tpl(t.searchCp, { cp: q }), options: zones.map(zoneOption) }]);
+  }
+
+  async function geocode(q, zones, my) {
+    const t = state.t, base = { options: zones };
     try {
-      const r = await fetch(url);
+      const r = await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`);
+      if (!r.ok) throw new Error(r.status);
       const j = await r.json();
       if (my !== seq) return;
       const seen = new Set();
-      places = (j.features || []).map((f) => ({ ...placeLabel(f.properties), pt: f.geometry.coordinates }))
+      const places = (j.features || []).map((f) => ({ kind: "place", ...placeLabel(f.properties), pt: f.geometry.coordinates }))
         .filter((pl) => pl.main && !seen.has(pl.main + pl.sub) && seen.add(pl.main + pl.sub) && zoneAt(pl.pt));
-    } catch { if (my === seq) places = []; }
-    if (my !== seq) return;
-    loading = false;
-    if (active < 0 && total()) active = 0;
-    if (document.activeElement === input) draw();
+      show([base, { title: t.searchPlaces, options: places }], zones.length || places.length ? "" : t.searchEmpty, places.length > 0);
+    } catch {
+      if (my === seq) show([base], zones.length ? "" : t.searchError);
+    }
   }
-  input.oninput = () => {
+
+  function search() {
     const raw = input.value.trim(), q = norm(raw), my = ++seq;
     clearTimeout(timer);
-    places = [];
-    if (!q) { loading = false; return close(); }
-    items = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q)).slice(0, 5);
-    active = items.length ? 0 : -1;
-    loading = raw.length >= 3;
-    draw();
-    if (loading) timer = setTimeout(() => geocode(raw, my), 350);
-  };
+    if (!q) { markCp([]); return close(); }
+    const cp = q.match(/^(?:c\.?\s?p\.?\s*)?(\d{1,5})$/)?.[1];
+    if (cp && state.cps) return searchCp(cp);
+    markCp([]);
+    const zones = state.ranking.filter((id) => norm(`${props(id).nombre} ${zoneSub(props(id))}`).includes(q))
+      // Primero los nombres que empiezan por lo escrito; a igualdad, por encaje
+      .sort((a, b) => norm(props(b).nombre).startsWith(q) - norm(props(a).nombre).startsWith(q)).slice(0, 5).map(zoneOption);
+    const remote = raw.length >= 3;
+    show([{ options: zones }], zones.length ? "" : remote ? state.t.searchLoading : state.t.searchEmpty);
+    if (remote) timer = setTimeout(() => geocode(raw, zones, my), 350);
+  }
+  input.oninput = () => { active = -1; search(); };
+  input.onfocus = () => { if (input.value.trim()) search(); };
   input.onkeydown = (e) => {
-    if (list.hidden || !total()) { if (e.key === "Escape") { input.value = ""; close(); } return; }
+    if (e.key === "Escape") { reset(); markCp([]); return; }
+    if (list.hidden || !options.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      active = (active + (e.key === "ArrowDown" ? 1 : -1) + total()) % total(); draw();
-    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(active); }
-    else if (e.key === "Escape") { input.value = ""; close(); }
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length; draw();
+    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(options[active]); }
   };
-  list.onmousedown = (e) => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); choose(Number(li.dataset.i)); } };
-  input.onblur = () => setTimeout(close, 100);
+  list.onmousedown = (e) => {
+    e.preventDefault(); // el buscador no pierde el foco
+    const li = e.target.closest("li[data-i]");
+    if (li) choose(options[Number(li.dataset.i)]);
+  };
+  input.onblur = () => setTimeout(() => { if (document.activeElement !== input) close(); }, 100);
+
+  $("#locate").onclick = () => {
+    const fail = () => toast(state.t.locateError);
+    if (!navigator.geolocation) { fail(); return; }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => showPlace([coords.longitude, coords.latitude], state.t.locate, state.t.locateOutside),
+      fail, { timeout: 10000, maximumAge: 60000 });
+  };
 }
 
 // ------------------------------------------------------------------ ficha
@@ -620,7 +806,7 @@ function select(id, fly = false) {
   renderTop5();
   markScatter();
   document.body.classList.toggle("has-card", id != null);
-  if (id == null) { $("#card").hidden = true; pin?.remove(); return; }
+  if (id == null) { $("#card").hidden = true; pin?.remove(); markCp([]); return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
   renderCard();
   if (fly) flyTo(id); else ensureVisible(id);
@@ -636,6 +822,12 @@ function delta(c, v) {
     ${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 0)} % ${esc(state.t.vsMean)} · ${good ? state.t.better : state.t.worse}</span>`;
 }
 
+// «CP 28012, 28013» (con muchos, solo los primeros: van de más a menos importantes)
+function cpText(id) {
+  const cps = state.zoneCps.get(id) || [];
+  return cps.length ? `${state.t.cpLabel} ${cps.slice(0, 5).join(", ")}${cps.length > 5 ? "…" : ""}` : "";
+}
+
 function weightDots(w) {
   return `<span class="dots" title="${esc(tpl(state.t.weightIs, { w: state.t.levels[w] }))}">${
     [1, 2, 3].map((i) => `<i class="${i <= w ? "on" : ""}"></i>`).join("")}</span>`;
@@ -648,27 +840,21 @@ function renderCard() {
   // El puesto se cuenta entre los barrios que pueden entrar en el top 5
   const pos = state.eligible.indexOf(id) + 1;
   const inCompare = state.compare.includes(id);
-  // Por qué esta nota: la nota es Σ w·n / Σ w, así que cada criterio aporta w·n / Σ w puntos
-  // (y deja de sumar w·(100 − n) / Σ w). Misma regla que score(): sin pesos, todos cuentan igual.
-  let ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : state.weights[c] || 0]));
-  if (Object.values(ws).every((w) => w === 0)) ws = Object.fromEntries(CRITERIA.map((c) => [c, p[`${c}_norm`] == null ? 0 : 1]));
-  const W = Object.values(ws).reduce((a, b) => a + b, 0) || 1;
-  const aporta = (c) => ws[c] * (p[`${c}_norm`] ?? 0) / W;
-  const resta = (c) => ws[c] * (100 - (p[`${c}_norm`] ?? 0)) / W;
-  const activos = CRITERIA.filter((c) => ws[c] > 0);
+  const { active, adds, misses } = contributions(p), out = filteredOut(p);
   const names = (cs) => cs.map((c) => `<b>${esc(t.criteria[c].name)}</b>`).join(t.tipoWords.and);
-  const suma = [...activos].sort((a, b) => aporta(b) - aporta(a)).filter((c) => p[`${c}_norm`] >= 50).slice(0, 2);
-  const lastra = [...activos].sort((a, b) => resta(b) - resta(a)).filter((c) => p[`${c}_norm`] < 50).slice(0, 2);
+  const suma = [...active].sort((a, b) => adds(b) - adds(a)).filter((c) => p[`${c}_norm`] >= 50).slice(0, 2);
+  const lastra = [...active].sort((a, b) => misses(b) - misses(a)).filter((c) => p[`${c}_norm`] < 50).slice(0, 2);
   const why = [suma.length ? tpl(t.whyAdds, { a: names(suma) }) : "", lastra.length ? tpl(t.whyDrags, { a: names(lastra) }) : ""]
     .filter(Boolean).join(" ");
   const metrics = CRITERIA.map((c) => {
     const crit = t.criteria[c], v = p[`${c}_valor`], n = p[`${c}_norm`], w = state.weights[c];
-    return `<li class="metric ${w === 0 ? "is-off" : ""}">
-      <div class="metric__top"><span class="metric__name">${esc(crit.name)} ${weightDots(w)}</span>
+    return `<li class="metric ${active.includes(c) ? "" : "is-off"}" data-k="${c}">
+      <div class="metric__top"><span class="metric__name"><span class="k-icon k-icon--sm">${icon(c, 14)}</span>${esc(crit.name)} ${weightDots(w)}</span>
         <span class="metric__val">${v == null ? esc(t.noData) : fmt(v, DECIMALS[c])} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
       <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
-      <div class="metric__foot">${delta(c, v)}<span class="contrib">${ws[c] > 0
-        ? esc(tpl(t.contrib, { p: fmt(aporta(c), 1) })) : esc(t.contribOff)}</span></div>
+      <div class="metric__foot">${delta(c, v)}<span class="contrib">${active.includes(c)
+        ? esc(tpl(t.contrib, { p: fmt(adds(c), 1) })) : esc(t.contribOff)}</span></div>
+      ${c === "alquiler" && v != null ? `<div class="metric__extra">${esc(tpl(t.budgetZone, { e: fmt(rentFor(p), 0), m: state.size }))}</div>` : ""}
     </li>`;
   }).join("");
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
@@ -685,10 +871,13 @@ function renderCard() {
       <div class="scorebox" style="--c:${classColor(s)}"><strong>${fmt(s, 0)}</strong><span>${esc(t.outOf)}</span></div>
       <div class="card__facts">
         <span class="card__label">${esc(t.score)}</span>
-        ${pos ? `<span title="${esc(t.rankHint)}">${esc(tpl(t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
+        ${pos ? `<span title="${esc(t.rankHint)}">${esc(tpl(hasFilters() ? t.rankFiltered : t.rank, { n: pos, total: state.eligible.length }))}</span>` : ""}
         <span class="muted">${fmt(p.poblacion, 0)} ${esc(t.population.toLowerCase())} · ${fmt(p.densidad_hab_km2, 0)} ${esc(t.density)}</span>
+        ${cpText(id) ? `<span class="muted">${esc(cpText(id))}</span>` : ""}
       </div>
     </div>
+    <div class="card__stack">${stackBar(id)}</div>
+    ${out ? `<p class="note">${esc(t[out])}</p>` : ""}
     ${why ? `<p class="why">${why}</p>` : ""}
     ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
@@ -729,7 +918,7 @@ function toggleCompare(id) {
   const i = state.compare.indexOf(id);
   if (i >= 0) state.compare.splice(i, 1);
   else { if (state.compare.length >= MAX_COMPARE) state.compare.shift(); state.compare.push(id); }
-  writeHash(); renderCompare(); renderCard();
+  writeHash(); renderCompare(); renderCard(); renderTopbar();
 }
 
 function renderCompare() {
@@ -750,13 +939,13 @@ function renderCompare() {
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></th>`;
     }).join("")}</tr></thead>
     <tbody>
-      <tr class="compare__score"><th scope="row">${esc(t.score)}</th>${ids.map((id) => {
+      <tr class="compare__score" data-k="score"><th scope="row"><span class="k-icon k-icon--sm">${icon("score", 14)}</span>${esc(t.score)}</th>${ids.map((id) => {
         const s = state.scores.get(id);
-        return cell(s, s === sBest, `<span class="pill" style="--c:${classColor(s)}">${fmt(s, 0)}</span>`);
+        return cell(s, s === sBest, `<span class="cmp"><b class="cmp__val">${fmt(s, 0)}</b>${stackBar(id)}</span>`);
       }).join("")}</tr>
       ${CRITERIA.map((c) => {
         const best = bestOf(ids.map((id) => props(id)[`${c}_norm`]));
-        return `<tr><th scope="row">${esc(t.criteria[c].name)}<small>${esc(t.criteria[c].unit)}</small></th>${ids.map((id) => {
+        return `<tr data-k="${c}"><th scope="row"><span class="k-icon k-icon--sm">${icon(c, 14)}</span>${esc(t.criteria[c].name)}<small>${esc(t.criteria[c].unit)}</small></th>${ids.map((id) => {
           const p = props(id), n = p[`${c}_norm`];
           return cell(n, n != null && n === best, `<span class="cmp"><span class="cmp__val">${fmt(p[`${c}_valor`], DECIMALS[c])}</span>
             <span class="meter"><span style="width:${n ?? 0}%"></span></span></span>`);
@@ -772,7 +961,7 @@ function renderCompare() {
 
 // ------------------------------------------------------------------ arranque
 function update() {
-  recompute(); paint(); renderTop5(); renderScatter(); renderCompare(); markProfile(); writeHash();
+  recompute(); paint(); renderTop5(); renderScatter(); renderCompare(); markProfile(); markFilters(); writeHash();
   if (state.selected != null) renderCard();
 }
 
@@ -789,7 +978,48 @@ function renderAll() {
   $("#demo-banner").textContent = state.t.demoBanner;
   document.title = `${state.t.title} · ${state.t.city}`;
   map?.getCanvas().setAttribute("aria-label", state.t.mapLabel);
-  renderProfiles(); renderWeights(); renderViews(); update();
+  $("#locate").innerHTML = icon("locate", 17);
+  $("#locate").setAttribute("aria-label", state.t.locate);
+  $("#locate").title = state.t.locate;
+  renderProfiles(); renderWeights(); renderFilters(); renderViews(); update();
+}
+
+function initResults() {
+  const btn = $("#results-toggle"), body = $("#results-body");
+  const set = (open) => { btn.setAttribute("aria-expanded", open); body.hidden = !open; };
+  btn.onclick = () => set(body.hidden);
+  if (!isMobile() && $("#map").clientWidth < CARD_SIDE_MIN_W) set(false); // en un mapa estrecho taparía casi todo
+  new IntersectionObserver(([e]) => { resultsVisible = e.isIntersecting; renderTopbar(); }).observe($("#results"));
+  $("#topbar").onclick = () => $("#results").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#explore").addEventListener("toggle", () => renderScatter()); // cerrado no tiene ancho que medir
+}
+
+// Bienvenida: hasta tres prioridades → «mucho», el resto «poco»
+const INTRO_MAX = 3;
+function initIntro() {
+  const dlg = $("#intro"), box = $("#intro-tiles");
+  let picked = [];
+  const draw = () => {
+    box.innerHTML = CRITERIA.map((c) => `<button type="button" class="tile" data-k="${c}" data-tile="${c}" aria-pressed="${picked.includes(c)}"
+      ${!picked.includes(c) && picked.length >= INTRO_MAX ? "disabled" : ""}><span class="k-icon k-icon--lg">${icon(c, 22)}</span>${esc(state.t.introTiles[c])}</button>`).join("");
+    $("#intro-go").disabled = !picked.length;
+  };
+  box.onclick = (e) => {
+    const c = e.target.closest("[data-tile]")?.dataset.tile;
+    if (!c) return;
+    picked = picked.includes(c) ? picked.filter((x) => x !== c) : [...picked, c];
+    draw();
+    box.querySelector(`[data-tile="${c}"]`).focus();
+  };
+  $("#intro-open").onclick = () => { picked = []; draw(); dlg.showModal(); };
+  dlg.onclick = (e) => { if (e.target === dlg) dlg.close("skip"); };
+  dlg.onclose = () => {
+    localSet("intro", "1");
+    if (dlg.returnValue !== "go" || !picked.length) return;
+    state.weights = Object.fromEntries(CRITERIA.map((c) => [c, picked.includes(c) ? 3 : 1]));
+    select(null); renderWeights(); update();
+  };
+  draw();
 }
 
 async function loadData() {
@@ -812,18 +1042,31 @@ async function main() {
     state.meanNorm[c] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 50;
   }
   $("#demo-banner").hidden = !meta.demo;
+  const firstVisit = !location.hash && !localGet("intro");
   const openId = readHash();
   initMap();
   initSearch();
   renderAll();
   if (openId) { select(openId); map.once("idle", () => flyTo(openId)); }
 
+  getJSON("data/codigos-postales.json").then(({ cp }) => {
+    state.cps = cp;
+    for (const [code, zones] of Object.entries(cp)) {
+      for (const id of zones) state.zoneCps.set(id, [...(state.zoneCps.get(id) || []), code]);
+    }
+    if (state.selected != null) renderCard();
+  }).catch(() => { /* sin el fichero, los códigos postales se buscan como texto */ });
+
+  initResults();
+  initIntro();
+  if (firstVisit) $("#intro").showModal();
+
   $("#lang-toggle").onclick = async () => {
     state.lang = state.lang === "es" ? "en" : "es";
     state.t = await loadLang(state.lang);
-    renderAll();
+    renderAll(); initIntro();
   };
-  $("#compare-clear").onclick = () => { state.compare = []; writeHash(); renderCompare(); renderCard(); };
+  $("#compare-clear").onclick = () => { state.compare = []; writeHash(); renderCompare(); renderCard(); renderTopbar(); };
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.selected != null && document.activeElement !== $("#search")) select(null);
   });

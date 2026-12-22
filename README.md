@@ -13,15 +13,18 @@ Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipio
 ## Qué puedes hacer
 
 - **Elegir qué te importa**: seis criterios con cuatro niveles (nada, poco, bastante, mucho), o empezar por un perfil (ahorrar, familia, sin coche, tranquilidad…).
+- **Responder a una pregunta y ya**: la bienvenida pide hasta tres prioridades y pone los pesos por ti.
+- **Filtrar por alquiler máximo** (según el tamaño del piso) y por ámbito: toda la Comunidad, la capital u otros municipios.
 - **Ver el mapa recolorearse** al momento, por quintiles de encaje, con tus 5 barrios numerados. Las zonas casi sin viviendas (< 500 hab/km²) aparecen rayadas y no entran en el top 5.
-- **Buscar tu calle o tu código postal**: el buscador encuentra barrios, municipios y direcciones (con [Photon](https://photon.komoot.io), sobre OpenStreetMap), pone un pin y abre la ficha de la zona donde cae.
+- **Buscar tu código postal**: enseña qué barrios o municipios reparte y los marca en el mapa.
+- **Buscar tu calle** (con [Photon](https://photon.komoot.io), sobre OpenStreetMap) o usar tu ubicación: pone un pin y abre la ficha de la zona donde cae.
 - **Abrir la ficha de un barrio**: nota de 0 a 100, puesto, y el valor real de cada criterio frente a la media de Madrid.
 - **Colorear el mapa por un solo criterio** (alquiler en €/m², NO₂, ruido…) con sus valores reales en la leyenda.
-- **Ver por qué un barrio tiene su nota**: cuántos puntos aporta cada criterio con tus pesos.
+- **Ver por qué un barrio tiene su nota**: una barra apilada con un color por criterio enseña cuántos puntos aporta cada uno con tus pesos.
 - **Explorar los tipos de barrio** (k-means sobre los seis criterios) y los barrios más parecidos a cada uno.
 - **Cruzar encaje y un criterio** en un gráfico de dispersión enlazado al mapa.
 - **Comparar** hasta 3 barrios lado a lado.
-- **Compartir** el resultado: los pesos, el barrio abierto y el comparador viajan en el enlace.
+- **Compartir** el resultado: los pesos, los filtros, el barrio abierto y el comparador viajan en el enlace.
 - **Leer la [metodología](web/metodologia.html)**: indicadores, fuentes, licencias y limitaciones.
 - **Leer el [caso de estudio](https://donde-vivir.vercel.app/sobre.html)**: proceso, decisiones de diseño y retos de datos.
 - **Abrir el [notebook de análisis](notebooks/01_eda_barrios.ipynb)**: distribuciones, correlaciones, robustez del top 5 y clustering.
@@ -50,6 +53,8 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 | Zonas verdes | m² de parque por habitante (dentro o a < 300 m) | OpenStreetMap + INE |
 | Servicios | Supermercados, farmacias, centros de salud, colegios y mercados a < 1 km de casa | OpenStreetMap |
 
+Los **códigos postales** (`scripts/build_codigos_postales.py` → `web/data/codigos-postales.json`) salen del callejero oficial del Ayuntamiento en la capital y de GeoNames, contrastado con OpenStreetMap, en el resto. Tienen su propio flujo en Actions porque casi nunca cambian.
+
 URLs, formatos y licencias de cada fuente: [`pipeline/sources.yaml`](pipeline/sources.yaml).
 
 ## Estructura
@@ -59,7 +64,7 @@ pipeline/      descarga y cálculo de indicadores (Python)
 notebooks/     análisis exploratorio (ya ejecutado; lee web/data/barrios.geojson)
 web/           mapa interactivo (HTML + JS + MapLibre, sin build)
 tests/         pruebas del pipeline con datos sintéticos
-scripts/       utilidades (datos de prueba para la web)
+scripts/       códigos postales y utilidades (datos de prueba para la web)
 .github/       GitHub Actions: tests y actualización de datos
 ```
 
