@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from build_codigos_postales import normaliza_cp, relaciona  # noqa: E402
+from build_codigos_postales import clave, normaliza_cp, relaciona  # noqa: E402
 
 
 def tabla(filas):
@@ -30,3 +30,8 @@ def test_osm_mal_escrito_se_descarta_y_geonames_completa():
     geonames = {("28108", "28006"), ("28191", "28070"), ("28001", "28079")}
     out = relaciona(tabla([]), osm, geonames, ids)
     assert out == {"28100": ["m28006"], "28108": ["m28006"], "28191": ["m28070"]}
+
+
+def test_nombres_de_municipio():
+    assert clave("La Hiruela") == clave("Hiruela, La")
+    assert clave("Prádena del Rincón") == clave("Pradena del Rincon")

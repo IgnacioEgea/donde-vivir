@@ -24,6 +24,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -50,6 +51,7 @@ MIN_DIRECCIONES = 3
 # Un código de OSM que GeoNames no da para ese municipio solo vale si se repite mucho
 OSM_MIN_DIRECCIONES = 20
 OSM_MIN_PARTE = 0.10
+OSM_MAYORIA = 0.50  # en un pueblo con pocas direcciones basta con que sea el de la mayoría
 
 FUENTES = [
     {"titulo": "Callejero oficial. Relación de direcciones vigentes (códigos postales de la capital)",
@@ -120,12 +122,28 @@ def direcciones_osm() -> pd.DataFrame:
     return df
 
 
-def codigos_geonames() -> set[tuple[str, str]]:
-    """Pares (código postal, código INE del municipio)."""
+def clave(nombre: str) -> str:
+    """'La Hiruela' e 'Hiruela, La' → la misma clave, sin tildes ni signos."""
+    s = unicodedata.normalize("NFD", str(nombre).lower())
+    palabras = re.findall(r"[a-zñ]+", "".join(c for c in s if not unicodedata.combining(c)))
+    return " ".join(sorted(w for w in palabras if w not in {"el", "la", "los", "las", "de", "del", "y"}))
+
+
+def codigos_geonames(municipios: dict[str, str]) -> set[tuple[str, str]]:
+    """Pares (código postal, código INE del municipio). `municipios`: nombre → código INE.
+
+    Algunas localidades de GeoNames no traen el código INE: se buscan por nombre.
+    """
     with zipfile.ZipFile(io.BytesIO(get(GEONAMES))) as z:
-        df = pd.read_csv(z.open("ES.txt"), sep="\t", header=None, dtype="string", usecols=[1, 8], names=range(12))
-    df = df[df[1].str.match(CP_MADRID, na=False) & df[8].notna()]
-    pares = set(zip(df[1], df[8].str.zfill(5)))
+        df = pd.read_csv(z.open("ES.txt"), sep="\t", header=None, dtype="string", usecols=[1, 2, 7, 8],
+                         names=range(12))
+    df = df[df[1].str.match(CP_MADRID, na=False)]
+    por_nombre = {clave(n): ine for n, ine in municipios.items()}
+    con_ine = df[df[8].notna()]
+    pares = set(zip(con_ine[1], con_ine[8].str.zfill(5)))
+    for col in (2, 7):  # localidad y municipio
+        nombres = df[df[col].notna()]
+        pares |= {(cp, por_nombre[clave(n)]) for cp, n in zip(nombres[1], nombres[col]) if clave(n) in por_nombre}
     print(f"  ✓ GeoNames: {len(pares)} pares código postal-municipio")
     return pares
 
@@ -143,7 +161,8 @@ def filtra_osm(n: pd.DataFrame, geonames: set[tuple[str, str]]) -> pd.DataFrame:
     en_geonames = [(cp, z.removeprefix("m")) in geonames for cp, z in zip(n["cp"], n["barrio_id"])]
     parte = n["n"] / n.groupby("barrio_id")["n"].transform("sum")
     return n[pd.Series(en_geonames, index=n.index, dtype=bool)
-             | ((n["n"] >= OSM_MIN_DIRECCIONES) & (parte >= OSM_MIN_PARTE))]
+             | ((n["n"] >= OSM_MIN_DIRECCIONES) & (parte >= OSM_MIN_PARTE))
+             | ((n["n"] >= MIN_DIRECCIONES) & (parte >= OSM_MAYORIA))]
 
 
 def relaciona(capital: pd.DataFrame, municipios: pd.DataFrame, geonames: set[tuple[str, str]],
@@ -170,12 +189,16 @@ def main() -> int:
     ids = set(zonas["barrio_id"])
     capital = cuenta(direcciones_capital(), zonas[es_barrio])
     municipios = cuenta(direcciones_osm(), zonas[~es_barrio])
-    cps = relaciona(capital, municipios, codigos_geonames(), ids)
+    muni = zonas[~es_barrio]
+    geonames = codigos_geonames(dict(zip(muni["nombre"], muni["barrio_id"].str.removeprefix("m"))))
+    cps = relaciona(capital, municipios, geonames, ids)
 
     sin_cp = ids - {z for zs in cps.values() for z in zs}
     print(f"\n{len(cps)} códigos postales; {len(ids) - len(sin_cp)} de {len(ids)} zonas con código")
     if sin_cp:
-        print("  sin código:", ", ".join(sorted(zonas.loc[zonas["barrio_id"].isin(sin_cp), "nombre"])))
+        for z in zonas[zonas["barrio_id"].isin(sin_cp)].itertuples():
+            osm = municipios[municipios["barrio_id"] == z.barrio_id]
+            print(f"  sin código: {z.nombre} ({z.barrio_id}); en OSM: {dict(zip(osm['cp'], osm['n']))}")
     if len(cps) < 200 or len(sin_cp) > 0.05 * len(ids):
         print("  ✗ faltan demasiados: no se guarda")
         return 1
