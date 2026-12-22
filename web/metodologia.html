@@ -33,11 +33,11 @@
     <p class="lead" data-i18n="method.lead"></p>
 
     <div class="steps" id="steps"></div>
-    <pre class="formula" aria-label="Fórmula">encaje = ( Σ (pesoᵢ × √indicadorᵢ) / Σ pesoᵢ )²
+    <pre class="formula" tabindex="0" aria-label="Fórmula">encaje = ( Σ (pesoᵢ × √indicadorᵢ) / Σ pesoᵢ )²
 pesoᵢ ∈ {0, 1, 2, 3}   indicadorᵢ ∈ [0, 100]</pre>
 
-    <h2 data-i18n="method.tableTitle"></h2>
-    <div class="table-wrap"><table>
+    <h2 id="indicators-title" data-i18n="method.tableTitle"></h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="indicators-title"><table>
       <thead><tr id="thead"></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>

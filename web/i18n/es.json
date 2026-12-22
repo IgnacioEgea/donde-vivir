@@ -8,7 +8,7 @@
   "searchPlaces": "Direcciones",
   "searchLoading": "Buscando direcciones…",
   "searchOutside": "Esa dirección está fuera de la Comunidad de Madrid",
-  "searchEmpty": "Sin resultados",
+  "searchEmpty": "Sin resultados. Prueba con el nombre del municipio.",
   "profiles": {
     "equilibrado": "Equilibrado",
     "ahorro": "Ahorrar",
@@ -151,7 +151,7 @@
     "steps": [
       {
         "h": "1. Un indicador por criterio",
-        "p": "Todo se calcula en las 4.417 secciones censales de la Comunidad y se agrega a 131 barrios de la capital y 178 municipios con una media ponderada por población: así el valor describe dónde vive la gente y no el término municipal entero, que en la sierra es sobre todo monte. Cada criterio queda en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto."
+        "p": "Todo se calcula en las 4.417 secciones censales de la Comunidad y se agrega a 131 barrios de la capital y 178 municipios con una media ponderada por población: así el valor describe dónde vive la gente y no el término municipal entero, que en la sierra es sobre todo monte. Cada criterio queda en unidades reales (euros, microgramos, metros cuadrados…). Así la ficha puede decir «11,1 €/m², un 22 % menos que la media» y no solo un número abstracto."
       },
       {
         "h": "2. Escala de 0 a 100",
@@ -179,7 +179,7 @@
       },
       {
         "h": "8. Resumen de cada zona",
-        "p": "El texto se escribe solo a partir de los datos. Un criterio aparece en «Lo bueno» si puntúa 60 o más y mejora la media en al menos un 5 %, y en «Lo malo» si puntúa 40 o menos y la empeora en al menos un 5 %. «Ideal si…» sale cuando la zona está entre el 20 % mejor con los pesos de ese perfil, y «Menos indicada si…», cuando está en el 40 % peor. La primera frase depende de tus pesos."
+        "p": "El texto se escribe solo a partir de los datos. Un criterio aparece en «Lo bueno» si puntúa 60 o más y mejora la media en al menos un 5 %, y en «Lo malo» si puntúa 40 o menos y la empeora en al menos un 5 %. «Ideal si…» sale cuando la zona está entre el 20 % mejor con los pesos de ese perfil, y «Menos indicada si…», cuando está en el 40 % peor. La primera frase depende de tus pesos."
       }
     ],
     "tableTitle": "Indicadores y fuentes",
@@ -299,7 +299,7 @@
       ],
       [
         "Unidades reales, no solo notas",
-        "La ficha dice «10,4 €/m², un 26 % menos que la media», no «alquiler: 74». Un número con unidades se entiende y se puede comprobar."
+        "La ficha dice «10,4 €/m², un 26 % menos que la media», no «alquiler: 74». Un número con unidades se entiende y se puede comprobar."
       ],
       [
         "Un color por criterio",
@@ -391,7 +391,7 @@
     "servicios": "Ocio y servicios"
   },
   "filtersTitle": "Tu presupuesto y dónde buscar",
-  "filterWhere": "Dónde",
+  "filterWhere": "¿Dónde quieres buscar?",
   "where": {
     "all": "Toda la Comunidad",
     "capital": "Madrid capital",
@@ -445,7 +445,7 @@
   "partUnit": "a menos de 1 km",
   "partUnitMall": "a menos de 3 km",
   "transitTitle": "Cómo te mueves",
-  "railWalk": "El {p} % de los vecinos tiene tren o metro a menos de 800 m.",
+  "railWalk": "El {p} % de los vecinos tiene tren o metro a menos de 800 m.",
   "perHour": "{n} salidas/h en hora punta",
   "moreLines": "y {n} más",
   "noTransit": "No hay paradas con servicio en hora punta a pie de casa.",
@@ -495,23 +495,25 @@
       "alquiler": "Alquiler barato: un piso de {m} m² cuesta unos {e} € al mes.",
       "aire": "Aire limpio: {v} µg/m³ de NO₂ (la media es {mean}).",
       "transporte": "Bien conectada: {v} salidas de transporte por hora cerca de casa (la media es {mean}).",
-      "ruido": "Poco ruido: solo el {v} % del suelo residencial pasa de 65 dB.",
-      "verde": "Mucho verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
+      "ruido": "Poco ruido: solo el {v} % del suelo residencial pasa de 65 dB.",
+      "verde": "Mucho verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
       "servicios": "Mucho a mano: tiendas, colegios y ocio puntúan {v} sobre 100 (la media es {mean})."
     },
     "cons": {
       "alquiler": "Alquiler caro: un piso de {m} m² cuesta unos {e} € al mes.",
       "aire": "Aire más contaminado: {v} µg/m³ de NO₂ (la media es {mean}).",
       "transporte": "Poco transporte público: {v} salidas por hora cerca de casa (la media es {mean}).",
-      "ruido": "Ruidosa: el {v} % del suelo residencial pasa de 65 dB (la media es {mean} %).",
-      "verde": "Poco verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
+      "ruido": "Ruidosa: el {v} % del suelo residencial pasa de 65 dB (la media es {mean} %).",
+      "verde": "Poco verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
       "servicios": "Poco a mano: tiendas, colegios y ocio puntúan {v} sobre 100 (la media es {mean})."
     },
-    "rail": "El {p} % de los vecinos tiene tren o metro a pie.",
+    "rail": "El {p} % de los vecinos tiene tren o metro a pie.",
     "noRail": "Nadie tiene tren o metro a pie.",
     "mid": "En un punto normal: {a}.",
     "placeNote": "Son datos medios de {z}. {l} puede ser distinta.",
     "or": " o ",
-    "silent": "Casi sin ruido: menos del 1 % del suelo residencial pasa de 65 dB."
+    "silent": "Casi sin ruido: menos del 1 % del suelo residencial pasa de 65 dB.",
+    "quietTown": "Poco ruido de carreteras, trenes y aviones: solo el {v} % del suelo residencial pasa de 65 dB.",
+    "silentTown": "Casi sin ruido de carreteras, trenes y aviones: menos del 1 % del suelo residencial pasa de 65 dB."
   }
 }
