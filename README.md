@@ -8,7 +8,11 @@ Mapa interactivo que puntúa los **131 barrios de la capital y los 178 municipio
 
 | Ficha y comparador | Búsqueda por código postal |
 |---|---|
-| ![Ficha de Aranjuez y comparador con Getafe, con un color por criterio](docs/capturas/ficha-comparador.png) | ![Zonas del código postal 28013 marcadas en el mapa](docs/capturas/codigo-postal.png) |
+| ![Ficha de Móstoles y comparador con Getafe, con un color por criterio](docs/capturas/ficha-comparador.png) | ![Zonas del código postal 28013 marcadas en el mapa](docs/capturas/codigo-postal.png) |
+
+| Varias categorías a la vez y presupuesto | Los 30 mejores, modo oscuro |
+|---|---|
+| ![Mapa con aire y transporte elegidos y las 5 mejores zonas con un presupuesto de 900 €](docs/capturas/categorias.png) | ![Lista de las 30 zonas con más restaurantes, en modo oscuro](docs/capturas/top30-oscuro.png) |
 
 | Zonas verdes, modo oscuro, en inglés | Móvil |
 |---|---|
@@ -47,7 +51,7 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 - **Por secciones censales.** Cada indicador se calcula en las 4.417 secciones censales de la Comunidad y se agrega a cada barrio o municipio con una media ponderada por población (INE), para que describa dónde vive la gente y no el término entero.
 - **Datos estáticos precalculados.** Python une todas las fuentes una sola vez; la web es estática (sin servidor) y calcula la puntuación en el navegador.
 - **Un indicador por criterio**, llevado a una escala de 0 a 100 (100 = mejor) tras recortar los valores extremos a los percentiles 5 y 95.
-- **Puntuación** = (Σ peso·√nota / Σ peso)², con la importancia que elige cada persona (0 a 3). Castiga los puntos flacos: con una media normal, sitios sin apenas transporte ni servicios salían arriba solo por aire y verde. La misma fórmula está en `pipeline/normalize.py` y en `web/app.js`.
+- **Puntuación** = (Σ peso·√nota / Σ peso)², con la importancia que elige cada persona (0 a 3). Castiga los puntos flacos: con una media normal, pueblos sin apenas transporte ni servicios salían arriba solo por aire y verde. La misma fórmula está en `pipeline/normalize.py` y en `web/app.js`.
 
 | Criterio | Indicador | Fuente |
 |---|---|---|

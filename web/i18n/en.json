@@ -159,7 +159,7 @@
       },
       {
         "h": "3. Your weights",
-        "p": "Each criterion has four levels of importance: none (0), a little (1), quite (2) and a lot (3). The match isn't a plain average: we average the square roots of the six scores and square the result. That way a very weak spot weighs more than an outstanding one. With a plain average, places like El Pardo came out near the top just for air and greenery, despite having hardly any transport or services. If everything is set to none, all six count the same."
+        "p": "Each criterion has four levels of importance: none (0), a little (1), quite (2) and a lot (3). The match isn't a plain average: we average the square roots of the six scores and square the result. That way a very weak spot weighs more than an outstanding one. With a plain average, mountain villages filled the top spots just for air, quiet and greenery, despite having hardly any transport or services. If everything is set to none, all six count the same."
       },
       {
         "h": "4. Rankings and colours",
@@ -330,7 +330,7 @@
       ],
       [
         "El Pardo beat everyone",
-        "With a plain average, clean air and greenery hid the lack of transport and services. The score now penalises weak spots, and greenery is measured by the land around home instead of per person."
+        "It came second out of 307 areas: greenery was measured per person, which rewards places with few people, and a plain average hid the lack of transport and services. Greenery is now measured around home, and the score penalises weak spots."
       ],
       [
         "Air measured at about 50 points",

@@ -52,8 +52,8 @@ def score(normalized: pd.DataFrame, weights: dict[str, int]) -> pd.Series:
     Se promedian las raíces cuadradas y el resultado se eleva al cuadrado (media
     de potencia 1/2): encaje = (Σ w·√n / Σ w)². Si todos los criterios valen lo
     mismo da ese valor; cuanto más desiguales, más baja respecto a la media
-    normal. Con la media normal, una zona sin transporte ni servicios (El Pardo)
-    salía entre las primeras porque el aire y el verde lo compensaban todo.
+    normal. Con la media normal, los pueblos sin apenas transporte ni servicios
+    copaban los primeros puestos porque el aire y el verde lo compensaban todo.
 
     weights: criterio → 0 (no me importa), 1 (poco), 2 (bastante), 3 (muy importante).
     Si todos los pesos son 0 se usan pesos iguales. Un indicador que falta en

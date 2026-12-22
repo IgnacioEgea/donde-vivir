@@ -112,7 +112,7 @@ const isPart = (view = state.view) => !!state.part && PARTS[view]?.includes(stat
 const viewUnit = () => !isPart() ? state.t.criteria[state.view]?.unit
   : state.view === "transporte" ? state.t.partUnitTransit : state.part === "centros_comerciales" ? state.t.partUnitMall : state.t.partUnit;
 const viewName = () => isPart() ? state.t.parts[state.part] : state.t.criteria[state.view]?.name;
-const viewDecimals = () => isPart() ? 1 : DECIMALS[state.view];
+const viewDecimals = (v = 0) => isPart() ? (v < 10 ? 1 : 0) : DECIMALS[state.view];
 function setPicks(picks) {
   state.picks = CRITERIA.filter((c) => picks.includes(c));
   state.view = state.picks.length > 1 ? "multi" : state.picks[0] || "score";
@@ -373,7 +373,7 @@ function addLayers() {
     tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
       <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
       ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
-        ? `${v == null ? (isPart() ? "0" : "–") : fmt(v, viewDecimals())}<small>${esc(viewUnit())}</small>`
+        ? `${v == null ? (isPart() ? "0" : "–") : fmt(v, viewDecimals(v))}<small>${esc(viewUnit())}</small>`
         : fmt(v, 0)}</span>`}
       ${state.view === "score" && v != null ? stackBar(f.id) : state.view === "multi" && v != null ? stackBar(f.id, pickWeights()) : ""}
       ${rent ? `<span class="tooltip__out">${esc(rent)}</span>` : ""}
@@ -498,7 +498,7 @@ function rowValue(id) {
   if (state.view === "multi") return { val: fmt(v, 0), bar: stackBar(id, pickWeights()) };
   const best = viewValue(state.list[0]) || 1;
   const w = isPart() ? v / best * 100 : p[`${state.view}_norm`];
-  return { val: fmt(v, viewDecimals()),
+  return { val: fmt(v, viewDecimals(v)),
     bar: `<span class="stack" aria-hidden="true"><i data-k="${state.view}" style="width:${Math.max(2, w ?? 0).toFixed(1)}%"></i></span>` };
 }
 function renderTop5() {
@@ -672,8 +672,8 @@ function renderLegend() {
     return;
   }
   // Cortes reales bajo la rampa: el lector ve qué valores hay detrás de cada color
-  const b = breaks(), d = viewDecimals();
-  ends.innerHTML = `<span class="legend__ticks">${b.map((x) => `<span>${fmt(x, d)}</span>`).join("")}</span>
+  const b = breaks();
+  ends.innerHTML = `<span class="legend__ticks">${b.map((x) => `<span>${fmt(x, viewDecimals(x))}</span>`).join("")}</span>
     <span class="legend__dir"><span>${esc(HIGHER_IS_BETTER[view] ? t.legendWorse : t.legendBetter)}</span><span>${esc(HIGHER_IS_BETTER[view] ? t.legendBetter : t.legendWorse)}</span></span>`;
 }
 
