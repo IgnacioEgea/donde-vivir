@@ -601,7 +601,8 @@ function renderFilters() {
       <div class="calc" id="calc"></div>
       <p class="fine">${esc(t.budgetNote)}</p>
     </div>
-    <div class="seg seg--3" role="radiogroup" aria-label="${esc(t.filterWhere)}">${WHERE.map((w) =>
+    <h3 class="filters__where" id="where-title">${esc(t.filterWhere)}</h3>
+    <div class="seg seg--3" role="radiogroup" aria-labelledby="where-title">${WHERE.map((w) =>
       `<button type="button" role="radio" data-w="${w}">${esc(t.where[w])}</button>`).join("")}</div>`;
   const range = $("#budget"), eur = $("#budget-eur");
   range.oninput = () => { const v = Number(range.value); state.budget = v >= BUDGET_MAX ? null : v; eur.value = state.budget ?? ""; update(); };
@@ -1089,8 +1090,12 @@ function verdictFor(id) {
 }
 function briefLine(c, good, p) {
   const t = state.t.brief, z = state.transit?.zonas[p.barrio_id], v = p[`${c}_valor`];
-  const quiet = c === "ruido" && good && v < 0.5; // «solo el 0 %» suena raro
-  let s = tpl(quiet ? t.silent : t[good ? "pros" : "cons"][c], {
+  // Fuera de la capital el dato solo cuenta carreteras, trenes y aviones: no se puede decir que no haya ruido.
+  // Y con menos del 0,5 % se redondea a «menos del 1 %», porque «solo el 0 %» suena raro
+  const low = v < 0.5;
+  const text = c === "ruido" && good && p.tipo_zona === "municipio" ? (low ? t.silentTown : t.quietTown)
+    : c === "ruido" && good && low ? t.silent : t[good ? "pros" : "cons"][c];
+  let s = tpl(text, {
     v: fmt(v, DECIMALS[c]), mean: fmt(state.meta.medias?.[c], DECIMALS[c]), e: fmt(rentFor(p), 0), m: state.size });
   if (c === "transporte" && z) {
     const pct = z.tren_a_pie || 0;
@@ -1168,6 +1173,8 @@ function renderCard() {
         state.budget != null ? `<br><b>${esc(tpl(t.budgetZoneM2, { e: fmt(state.budget, 0), m: fmt(state.budget / v, 0) }))}</b>` : ""}</div>` : ""}
     </li>`;
   }).join("");
+  // El resumen ya dice qué suma y qué resta: la frase corta solo hace falta si se ha cerrado
+  const whyShown = state.brief ? "" : why;
   const brief = briefHtml(id), place = state.place?.pt ? state.place.name : "";
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
   const card = $("#card");
@@ -1191,7 +1198,7 @@ function renderCard() {
     </div>
     <div class="card__stack">${stackBar(id)}</div>
     ${out ? `<p class="note">${esc(t[out])}</p>` : ""}
-    ${why ? `<p class="why">${why}</p>` : ""}
+    ${whyShown ? `<p class="why">${whyShown}</p>` : ""}
     <section class="brief brief--inline"><h3 class="eyebrow">${esc(t.brief.title)}</h3>${brief}</section>
     ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
@@ -1248,7 +1255,7 @@ function renderCompare() {
   const sBest = bestOf(ids.map((id) => state.scores.get(id)));
   const cell = (v, isBest, inner) => `<td class="${isBest ? "best" : ""}">${inner}${isBest ? `<span class="sr">${esc(t.compareBest)}</span>` : ""}</td>`;
   $("#compare-body").innerHTML = `<table>
-    <thead><tr><th scope="col"><span class="sr">${esc(t.criteria.alquiler.name)}</span></th>${ids.map((id) => {
+    <thead><tr><td></td>${ids.map((id) => {
       const p = props(id);
       return `<th scope="col"><button type="button" class="compare__name" data-open="${id}">${esc(p.nombre)}</button>
         <small>${esc(zoneSub(p))}</small>

@@ -8,7 +8,7 @@
   "searchPlaces": "Addresses",
   "searchLoading": "Searching addresses…",
   "searchOutside": "That address is outside the Community of Madrid",
-  "searchEmpty": "No results",
+  "searchEmpty": "No results. Try the name of the town.",
   "profiles": {
     "equilibrado": "Balanced",
     "ahorro": "Save money",
@@ -391,7 +391,7 @@
     "servicios": "Leisure and services"
   },
   "filtersTitle": "Your budget and where to look",
-  "filterWhere": "Where",
+  "filterWhere": "Where do you want to look?",
   "where": {
     "all": "Whole region",
     "capital": "Madrid city",
@@ -512,6 +512,8 @@
     "mid": "About average: {a}.",
     "placeNote": "These are averages for {z}. {l} may differ.",
     "or": " or ",
-    "silent": "Almost no noise: less than 1% of residential land is above 65 dB."
+    "silent": "Almost no noise: less than 1% of residential land is above 65 dB.",
+    "quietTown": "Little noise from roads, trains and planes: only {v}% of residential land is above 65 dB.",
+    "silentTown": "Almost no noise from roads, trains and planes: less than 1% of residential land is above 65 dB."
   }
 }
