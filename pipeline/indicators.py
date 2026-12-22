@@ -354,6 +354,48 @@ def _informative_frequencies(freq: pd.DataFrame, st: pd.DataFrame) -> set[str]:
     return set(inside["trip_id"])
 
 
+# El GTFS de Metro que publica el CRTM trae la línea 3 en routes.txt y sus andenes en stops.txt,
+# pero ningún viaje: sin ella, Sol, Lavapiés o Villaverde salían peor conectados de lo que están.
+# Se reconstruye con sus estaciones en orden y valores prudentes: un tren cada 4 min en hora
+# punta (como las líneas 1, 4 y 6 en ese mismo GTFS) y 2 min entre estaciones.
+LINEA_3 = ["MONCLOA", "ARGUELLES", "VENTURA RODRIGUEZ", "PLAZA DE ESPAÑA", "CALLAO", "SOL", "LAVAPIES", "EMBAJADORES",
+           "PALOS DE LA FRONTERA", "DELICIAS", "LEGAZPI", "ALMENDRALES", "HOSPITAL 12 DE OCTUBRE", "SAN FERMIN-ORCASUR",
+           "CIUDAD DE LOS ANGELES", "VILLAVERDE BAJO CRUCE", "SAN CRISTOBAL", "VILLAVERDE ALTO", "EL CASAR"]
+LINEA_3_ID, LINEA_3_INTERVALO, LINEA_3_ENTRE_ESTACIONES = "4__3___", 240, 120  # segundos
+
+
+def _sin_tildes(x) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(x).upper().replace("Ñ", "\0")) if not unicodedata.combining(c)).replace("\0", "Ñ")
+
+
+def _completar_linea_3(zip_path: Path, routes, trips, st, freq):
+    """Añade los viajes de la línea 3 si el GTFS de Metro la declara y no trae ninguno."""
+    if LINEA_3_ID not in set(routes["route_id"]) or LINEA_3_ID in set(trips["route_id"]):
+        return trips, st, freq
+    stops = _read_gtfs(zip_path, "stops.txt", usecols=["stop_id", "stop_name"])
+    stops = stops[~stops["stop_id"].str.startswith(("acc_", "est_"))]
+    por_nombre = stops.assign(k=stops["stop_name"].map(_sin_tildes)).drop_duplicates("k").set_index("k")["stop_id"]
+    ids = [por_nombre.get(n) for n in LINEA_3]
+    if None in ids:
+        print(f"    ! Línea 3: no encuentro {[n for n, i in zip(LINEA_3, ids) if i is None]}")
+        ids = [i for i in ids if i is not None]
+    ruta = routes[routes["route_id"] == LINEA_3_ID].iloc[0]
+    for sentido, paradas in (("ida", ids), ("vuelta", ids[::-1])):
+        t = f"linea3-{sentido}"
+        trips = pd.concat([trips, pd.DataFrame([{**ruta, "trip_id": t}])], ignore_index=True)
+        segs = [i * LINEA_3_ENTRE_ESTACIONES for i in range(len(paradas))]
+        st = pd.concat([st, pd.DataFrame({
+            "trip_id": t, "stop_id": paradas, "route_id": LINEA_3_ID, "route_type": ruta["route_type"],
+            "departure_time": [f"{x // 3600:02d}:{x // 60 % 60:02d}:{x % 60:02d}" for x in segs]})], ignore_index=True)
+        # Dos franjas, como el resto de líneas: es una plantilla, no un viaje con hora propia
+        freq = pd.concat([freq, pd.DataFrame([
+            {"trip_id": t, "start_time": a, "end_time": b, "headway_secs": str(LINEA_3_INTERVALO)}
+            for a, b in (("07:00:00", "08:00:00"), ("08:00:00", "09:00:00"))])], ignore_index=True)
+    print(f"    Metro: línea 3 reconstruida con {len(ids)} estaciones (el GTFS no trae sus viajes)")
+    return trips, st, freq
+
+
 def _viajes_activos(zip_path: Path, t0: int, t1: int):
     """Viajes del día típico: (día, viajes con su línea, horarios, frecuencias reales)."""
     day, active = _service_day(zip_path)
@@ -370,6 +412,7 @@ def _viajes_activos(zip_path: Path, t0: int, t1: int):
     except (FileNotFoundError, ValueError):
         freq = pd.DataFrame(columns=["trip_id", "start_time", "end_time", "headway_secs"])
     freq = freq[~freq["trip_id"].isin(_informative_frequencies(freq, st))]
+    trips, st, freq = _completar_linea_3(zip_path, routes, trips, st, freq)
     return day, active, routes, trips, st, freq
 
 

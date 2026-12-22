@@ -343,3 +343,28 @@ def test_sin_huecos_quita_rendijas_y_mantiene_enclaves():
     limpio = build.sin_huecos(p)
     assert len(limpio.interiors) == 1
     assert limpio.area == pytest.approx(1000 * 6000 - 200 * 200)
+
+
+def test_linea_3_se_reconstruye(tmp_path):
+    """El GTFS de Metro declara la línea 3 sin viajes: se añaden; si algún día los trae, no se tocan."""
+    z = tmp_path / "metro.zip"
+    def escribe(trips):
+        with zipfile.ZipFile(z, "w") as zz:
+            zz.writestr("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\n" + "".join(
+                f"par_{i},{n},{40.3 + i / 100},-3.7\n" for i, n in enumerate(ind.LINEA_3)))
+            zz.writestr("routes.txt", "route_id,route_type,route_short_name\n4__3___,1,3\nL1,1,1\n")
+            zz.writestr("trips.txt", "route_id,service_id,trip_id\n" + trips)
+            zz.writestr("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                                        "LAB,1,1,1,1,1,0,0,20261101,20261231\n")
+            zz.writestr("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\na,07:10:00,07:10:00,par_5,1\n")
+    escribe("L1,LAB,a\n")
+    n = ind.salidas_por_linea(z).groupby("route_id")["salidas_hora"].agg(["size", "first"])
+    assert n.loc["4__3___", "size"] == len(ind.LINEA_3) and n.loc["4__3___", "first"] == pytest.approx(30)  # 15/h por sentido
+    escribe("4__3___,LAB,a\n")
+    assert ind.departures_per_hour(z)["salidas_hora"].tolist() == [0.5]
+
+
+def test_nombre_estacion():
+    from transporte_detalle import _nombre_estacion as f
+    assert [f(x) for x in ("ALFONSO XIII", "PRINCIPE DE VERGARA", "SAN FERMIN-ORCASUR", "ODONNELL", "Méndez Álvaro")] == \
+        ["Alfonso XIII", "Príncipe de Vergara", "San Fermín-Orcasur", "O'Donnell", "Méndez Álvaro"]

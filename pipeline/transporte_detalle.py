@@ -84,10 +84,29 @@ def _nombre_linea(modo: str, corto) -> str:
     return n.replace("C", "C-", 1) if modo == "cercanias" and n[:1] == "C" and n[1:2].isdigit() else n
 
 
+# El GTFS de Metro escribe las estaciones en mayúsculas y sin tildes
+TILDES = {p.lower(): p for p in """Alcorcón Ángel Ángeles América Antón Martín Álvarez Álvaro Argüelles Aviación Bambú Batán Bélgica Bernabéu
+Chamartín Colón Concepción Cristóbal Darío Elíptica Estación Fermín García Gran Vía Guzmán Hernández Ibáñez Ilustración Jardín Joaquín Julián
+Lavapiés León Leganés López Lucía Marañón Marqués Martínez Menéndez Méndez Móstoles Núñez Ópera Pacífico Pío Pirámides Príncipe República
+Ríos Rodríguez Rubén Sofía Tetuán Velázquez Vicálvaro Vilumbrales Católicos Ascao Sáinz María Comunicación""".split()}
+SIN_TILDE = {ind._sin_tildes(k): v for k, v in TILDES.items()}
+PARTICULAS = {"DE", "DEL", "LA", "LAS", "LOS", "EL", "Y"}
+ROMANOS = {"II", "XII", "XIII", "XXI", "T4", "T1-T2-T3"}
+
+
 def _nombre_estacion(n: str) -> str:
     n = str(n).strip()
-    return n.title().replace(" De ", " de ").replace(" Del ", " del ").replace(" La ", " la ").replace(" El ", " el ") \
-        if n.isupper() else n
+    if not n.isupper():
+        return n
+
+    def palabra(i: int, w: str) -> str:
+        if w in ROMANOS:
+            return w
+        if i and w in PARTICULAS:
+            return w.lower()
+        return "O'Donnell" if w == "ODONNELL" else SIN_TILDE.get(ind._sin_tildes(w), w.capitalize())
+    return " ".join("-".join(palabra(i + j, x) for j, x in enumerate(w.split("-"))) if w not in ROMANOS else w
+                    for i, w in enumerate(n.split()))
 
 
 def detalle(S: gpd.GeoDataFrame, raw: Path, zona: pd.Series, peso: pd.Series) -> dict:

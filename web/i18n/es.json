@@ -221,7 +221,8 @@
       "OpenStreetMap depende de lo que haya mapeado la comunidad: algún comercio o parque puede faltar.",
       "Las fuentes tienen fechas distintas (ruido 2021, alquiler 2024, aire 2025). Cada una se indica abajo.",
       "Un municipio grande puede tener zonas muy distintas entre sí (el casco, las urbanizaciones); aquí se resume en un solo valor ponderado por población.",
-      "Fuera de la capital, el ruido solo tiene en cuenta grandes carreteras, ferrocarriles y aeropuertos (mapas del MITECO). El ruido de las calles no cuenta, porque el MITECO solo tiene mapa de algunas ciudades y se mediría a cada municipio con una vara distinta."
+      "Fuera de la capital, el ruido solo tiene en cuenta grandes carreteras, ferrocarriles y aeropuertos (mapas del MITECO). El ruido de las calles no cuenta, porque el MITECO solo tiene mapa de algunas ciudades y se mediría a cada municipio con una vara distinta.",
+      "El GTFS de Metro que publica el Consorcio no trae los viajes de la línea 3. La reconstruimos con sus estaciones y una estimación: un tren cada 4 minutos en hora punta y 2 minutos entre estaciones."
     ],
     "sourcesTitle": "Fuentes y licencias",
     "downloaded": "descargado el {d}"
