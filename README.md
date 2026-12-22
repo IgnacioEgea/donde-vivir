@@ -64,6 +64,8 @@ OpenStreetMap ─────► pipeline/osm.py ──────┼─► pip
 
 Los **códigos postales** (`scripts/build_codigos_postales.py` → `web/data/codigos-postales.json`) salen del callejero oficial del Ayuntamiento en la capital y de GeoNames, contrastado con OpenStreetMap, en el resto. Tienen su propio flujo en Actions porque casi nunca cambian.
 
+Las **urbanizaciones y zonas con nombre** (`scripts/build_lugares.py` → `web/data/lugares.json`) salen de OpenStreetMap: el buscador las sitúa y abre la ficha del barrio o municipio al que pertenecen. También tienen su propio flujo.
+
 URLs, formatos y licencias de cada fuente: [`pipeline/sources.yaml`](pipeline/sources.yaml).
 
 ## Estructura

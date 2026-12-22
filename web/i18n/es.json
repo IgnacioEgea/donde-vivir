@@ -4,7 +4,7 @@
   "subtitle": "Dinos qué te importa y te enseñamos qué barrios y municipios de la Comunidad de Madrid encajan contigo.",
   "language": "EN",
   "languageName": "English",
-  "searchPlaceholder": "Barrio, municipio, calle o código postal",
+  "searchPlaceholder": "Barrio, urbanización, calle o CP",
   "searchPlaces": "Direcciones",
   "searchLoading": "Buscando direcciones…",
   "searchOutside": "Esa dirección está fuera de la Comunidad de Madrid",
@@ -172,6 +172,14 @@
       {
         "h": "6. Códigos postales",
         "p": "Un código postal no coincide con un barrio. En la capital se cuentan las direcciones oficiales de cada código que caen en cada barrio; en el resto se usa GeoNames, contrastado con OpenStreetMap. El buscador ordena las zonas de más a menos direcciones."
+      },
+      {
+        "h": "7. Urbanizaciones y zonas con nombre",
+        "p": "Si buscas una urbanización, una colonia o una pedanía, el mapa la sitúa y abre la ficha del barrio o municipio al que pertenece. La nota es la de esa zona completa, no la de la urbanización. Los nombres salen de OpenStreetMap; si falta alguno, se busca como una dirección."
+      },
+      {
+        "h": "8. Resumen de cada zona",
+        "p": "El texto se escribe solo a partir de los datos. Un criterio aparece en «Lo bueno» si puntúa 60 o más y mejora la media en al menos un 5 %, y en «Lo malo» si puntúa 40 o menos y la empeora en al menos un 5 %. «Ideal si…» sale cuando la zona está entre el 20 % mejor con los pesos de ese perfil, y «Menos indicada si…», cuando está en el 40 % peor. La primera frase depende de tus pesos."
       }
     ],
     "tableTitle": "Indicadores y fuentes",
@@ -458,5 +466,51 @@
   "calcBarrios": "Barrios de Madrid",
   "calcRent": "Un piso de {m} m² cuesta ≈ {e} € al mes ({u} €/m²)",
   "calcPrice": "al mes por {m} m² ({u} €/m²)",
-  "topAny": "Las mejores zonas"
+  "topAny": "Las mejores zonas",
+  "searchLugares": "Urbanizaciones y zonas",
+  "placeIn": "En {z}",
+  "placeInCapital": "En {z}, Madrid",
+  "placeBelongs": "{l} pertenece a esta zona",
+  "brief": {
+    "title": "¿Es buena zona para vivir?",
+    "close": "Cerrar el resumen",
+    "good": "Lo bueno",
+    "bad": "Lo malo",
+    "verdict": {
+      "top": "De las mejores opciones para lo que buscas",
+      "good": "Buena opción para lo que buscas",
+      "mid": "Opción intermedia para lo que buscas",
+      "low": "Encaja poco con lo que buscas",
+      "empty": "Casi no tiene viviendas"
+    },
+    "ideal": "Ideal si {a}.",
+    "unfit": "Menos indicada si {a}.",
+    "who": {
+      "ahorro": "quieres gastar poco",
+      "familia": "vives en familia",
+      "sincoche": "te mueves sin coche",
+      "calma": "buscas tranquilidad"
+    },
+    "pros": {
+      "alquiler": "Alquiler barato: un piso de {m} m² cuesta unos {e} € al mes.",
+      "aire": "Aire limpio: {v} µg/m³ de NO₂ (la media es {mean}).",
+      "transporte": "Bien conectada: {v} salidas de transporte por hora cerca de casa (la media es {mean}).",
+      "ruido": "Poco ruido: solo el {v} % del suelo residencial pasa de 65 dB.",
+      "verde": "Mucho verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
+      "servicios": "Mucho a mano: tiendas, colegios y ocio puntúan {v} sobre 100 (la media es {mean})."
+    },
+    "cons": {
+      "alquiler": "Alquiler caro: un piso de {m} m² cuesta unos {e} € al mes.",
+      "aire": "Aire más contaminado: {v} µg/m³ de NO₂ (la media es {mean}).",
+      "transporte": "Poco transporte público: {v} salidas por hora cerca de casa (la media es {mean}).",
+      "ruido": "Ruidosa: el {v} % del suelo residencial pasa de 65 dB (la media es {mean} %).",
+      "verde": "Poco verde: parques y monte ocupan el {v} % del terreno a 1 km de casa.",
+      "servicios": "Poco a mano: tiendas, colegios y ocio puntúan {v} sobre 100 (la media es {mean})."
+    },
+    "rail": "El {p} % de los vecinos tiene tren o metro a pie.",
+    "noRail": "Nadie tiene tren o metro a pie.",
+    "mid": "En un punto normal: {a}.",
+    "placeNote": "Son datos medios de {z}. {l} puede ser distinta.",
+    "or": " o "
+  }
 }

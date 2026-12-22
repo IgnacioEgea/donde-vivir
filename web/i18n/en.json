@@ -4,7 +4,7 @@
   "subtitle": "Tell us what matters to you and we'll show you which neighbourhoods and towns in the Community of Madrid fit.",
   "language": "ES",
   "languageName": "Español",
-  "searchPlaceholder": "Neighbourhood, town, street or postcode",
+  "searchPlaceholder": "Area, estate, street or postcode",
   "searchPlaces": "Addresses",
   "searchLoading": "Searching addresses…",
   "searchOutside": "That address is outside the Community of Madrid",
@@ -172,6 +172,14 @@
       {
         "h": "6. Postcodes",
         "p": "A postcode does not match a neighbourhood. In the city we count the official addresses of each postcode that fall in each neighbourhood; elsewhere we use GeoNames, checked against OpenStreetMap. The search lists areas from most to fewest addresses."
+      },
+      {
+        "h": "7. Estates and local areas",
+        "p": "If you search for a housing estate or a small settlement, the map locates it and opens the card of the neighbourhood or town it belongs to. The score is for that whole area, not for the estate. Names come from OpenStreetMap; if one is missing, it is searched as an address."
+      },
+      {
+        "h": "8. Summary of each area",
+        "p": "The text is written automatically from the data. A criterion appears under The good if it scores 60 or more and beats the average by at least 5%, and under The bad if it scores 40 or less and is at least 5% worse than average. Ideal if… appears when the area is in the best 20% with that profile's weights, and Less suitable if… when it is in the worst 40%. The first sentence depends on your weights."
       }
     ],
     "tableTitle": "Indicators and sources",
@@ -458,5 +466,51 @@
   "calcBarrios": "Madrid neighbourhoods",
   "calcRent": "A {m} m² flat costs ≈ €{e} a month (€{u}/m²)",
   "calcPrice": "a month for {m} m² (€{u}/m²)",
-  "topAny": "Best areas"
+  "topAny": "Best areas",
+  "searchLugares": "Estates and local areas",
+  "placeIn": "In {z}",
+  "placeInCapital": "In {z}, Madrid",
+  "placeBelongs": "{l} is in this area",
+  "brief": {
+    "title": "Is it a good place to live?",
+    "close": "Close the summary",
+    "good": "The good",
+    "bad": "The bad",
+    "verdict": {
+      "top": "One of the best options for what you want",
+      "good": "A good option for what you want",
+      "mid": "A middling option for what you want",
+      "low": "Not a great fit for what you want",
+      "empty": "Has almost no homes"
+    },
+    "ideal": "Ideal if {a}.",
+    "unfit": "Less suitable if {a}.",
+    "who": {
+      "ahorro": "you want to spend little",
+      "familia": "you live with family",
+      "sincoche": "you get around without a car",
+      "calma": "you want peace and quiet"
+    },
+    "pros": {
+      "alquiler": "Cheap rent: a {m} m² flat costs about €{e} a month.",
+      "aire": "Clean air: {v} µg/m³ of NO₂ (the average is {mean}).",
+      "transporte": "Well connected: {v} public transport departures an hour near home (the average is {mean}).",
+      "ruido": "Little noise: only {v}% of residential land is above 65 dB.",
+      "verde": "Very green: parks and woodland cover {v}% of the land within 1 km of home.",
+      "servicios": "Plenty nearby: shops, schools and leisure score {v} out of 100 (the average is {mean})."
+    },
+    "cons": {
+      "alquiler": "Expensive rent: a {m} m² flat costs about €{e} a month.",
+      "aire": "More polluted air: {v} µg/m³ of NO₂ (the average is {mean}).",
+      "transporte": "Little public transport: {v} departures an hour near home (the average is {mean}).",
+      "ruido": "Noisy: {v}% of residential land is above 65 dB (the average is {mean}%).",
+      "verde": "Not very green: parks and woodland cover {v}% of the land within 1 km of home.",
+      "servicios": "Little nearby: shops, schools and leisure score {v} out of 100 (the average is {mean})."
+    },
+    "rail": "{p}% of residents can walk to a train or metro.",
+    "noRail": "Nobody can walk to a train or metro.",
+    "mid": "About average: {a}.",
+    "placeNote": "These are averages for {z}. {l} may differ.",
+    "or": " or "
+  }
 }

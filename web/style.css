@@ -170,6 +170,10 @@ h1 { font-size: 1.32rem; letter-spacing: -0.02em; font-weight: 700; line-height:
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: var(--accent); border: 2px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
 }
+.addr-pin span {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; white-space: nowrap;
+  background: var(--ink); color: var(--surface); border-radius: 8px; padding: 4px 9px; font-size: 0.8rem; font-weight: 600;
+}
 
 
 /* ------------------------------------------------------------ perfiles y pesos */
@@ -538,6 +542,33 @@ h1 { font-size: 1.32rem; letter-spacing: -0.02em; font-weight: 700; line-height:
 .btn--primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .btn--primary:hover { background: color-mix(in srgb, var(--ink) 85%, var(--surface)); }
 
+/* ------------------------------------------------------------ resumen de la zona */
+.card__place { display: flex; align-items: center; gap: 5px; margin: 5px 0 0; font-size: 0.84rem; color: var(--ink-2); }
+.card__place svg { flex: none; }
+.brief { font-size: 0.85rem; line-height: 1.45; }
+.brief p { margin: 0 0 8px; }
+.brief .brief__verdict { font-size: 1rem; font-weight: 650; line-height: 1.3; text-wrap: balance; }
+.brief h4 { margin: 12px 0 6px; font-size: 0.82rem; }
+.brief h4.good { color: var(--good); } .brief h4.bad { color: var(--bad); }
+.brief ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 7px; }
+.brief li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.brief > :last-child { margin-bottom: 0; }
+.brief--inline { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.brief--side {
+  display: none; position: absolute; z-index: 4; top: 72px; right: 432px; width: 288px; max-height: calc(100% - 160px);
+  overflow-y: auto; scrollbar-width: thin; background: var(--surface); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2); padding: 14px 16px 16px; animation: in 0.2s ease-out;
+}
+.brief--side header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.brief--side header .eyebrow { margin: 0; }
+.icon-btn--sm { width: 26px; height: 26px; }
+/* Mismo umbral que BRIEF_SIDE_MIN_W en app.js */
+@container mapa (min-width: 960px) {
+  .brief--side:not([hidden]) { display: block; }
+  .has-brief .brief--inline { display: none; }
+  .has-compare .brief--side { max-height: calc(100% - 380px); }
+}
+
 /* Mapa estrecho (portátil pequeño, tablet): la ficha pasa a hoja inferior dentro del mapa
    para no tapar el barrio elegido. Mismo umbral que CARD_SIDE_MIN_W en app.js */
 @container mapa (max-width: 759px) {
@@ -606,6 +637,8 @@ h1 { font-size: 1.32rem; letter-spacing: -0.02em; font-weight: 700; line-height:
   .topbar__go { text-decoration: underline; text-underline-offset: 3px; }
   .intro__tiles { grid-template-columns: repeat(2, 1fr); }
   .map-wrap { order: 2; height: 56vh; min-height: 340px; margin-bottom: 20px; flex: none; container-type: normal; }
+  .brief--side:not([hidden]) { display: none; }
+  .has-brief .brief--inline { display: block; }
   .panel__foot { margin-bottom: 32px; }
   .legend { left: 10px; bottom: 10px; width: 196px; padding: 8px 10px; }
   .legend__hatch { display: none; }

@@ -48,6 +48,8 @@ const state = {
   transit: null, // líneas, estaciones y conexiones de cada zona (data/transporte.json)
   budget: null, size: SIZE_DEFAULT, where: "all", // filtros
   cps: null, zoneCps: new Map(), cpShown: [], // código postal → zonas, zona → códigos, zonas marcadas
+  lugares: [], place: null, // urbanizaciones con nombre (data/lugares.json) y la que se ha buscado: { name, id, pt }
+  brief: true, // cuadro de resumen junto a la ficha (se puede cerrar)
   scatterX: "alquiler", // eje X del gráfico de dispersión
 };
 let fmt = numberFormatter(state.lang);
@@ -210,12 +212,15 @@ function readHash() {
   state.size = SIZES.includes(Number(h.get("m"))) ? Number(h.get("m")) : SIZE_DEFAULT;
   state.where = WHERE.includes(h.get("z")) ? h.get("z") : "all";
   const b = h.get("b");
+  // Sin `pt` no se enseña: se confirma contra la lista cuando termina de cargar
+  state.place = h.get("l") ? { name: h.get("l"), id: b } : null;
   return b && state.byId.has(b) ? b : null;
 }
 function writeHash() {
   const h = new URLSearchParams();
   h.set("w", CRITERIA.map((c) => state.weights[c]).join(""));
   if (state.selected) h.set("b", state.selected);
+  if (state.selected && state.place) h.set("l", state.place.name);
   if (state.compare.length) h.set("c", state.compare.join(","));
   if (state.view !== "score") h.set("v", state.view === "tipo" ? "tipo" : state.picks.join(","));
   if (isPart()) h.set("s", state.part);
@@ -262,6 +267,8 @@ function eachCoord(g, fn) {
 }
 // La ficha va a la derecha si el mapa es ancho; si no, como hoja inferior dentro del mapa (ver style.css)
 const CARD_SIDE_MIN_W = 760;
+const BRIEF_SIDE_MIN_W = 960; // con menos mapa, el resumen va dentro de la ficha (mismo umbral en style.css)
+const briefAtSide = () => !$("#brief").hidden && map.getContainer().clientWidth >= BRIEF_SIDE_MIN_W && !isMobile();
 const cardAtSide = () => !isMobile() && map.getContainer().clientWidth >= CARD_SIDE_MIN_W;
 function mapPadding() {
   const pad = { top: 40, bottom: 40, left: 40, right: 40 };
@@ -270,7 +277,7 @@ function mapPadding() {
     if (cardAtSide()) Object.assign(pad, { top: 90, right: 370 }); // deja libre el panel de resultados
     return pad;
   }
-  if (cardAtSide()) pad.right = 400;
+  if (cardAtSide()) pad.right = briefAtSide() ? 700 : 400;
   else {
     // Deja libre la parte del mapa que tapa la ficha (hoja inferior)
     const m = map.getContainer().getBoundingClientRect(), c = $("#card").getBoundingClientRect();
@@ -290,7 +297,8 @@ function ensureVisible(id) {
   const pt = map.project([p.label_lon, p.label_lat]);
   const m = map.getContainer().getBoundingClientRect(), c = card.getBoundingClientRect();
   const x = m.left + pt.x, y = m.top + pt.y;
-  const covered = x > c.left - 24 && x < c.right + 24 && y > c.top - 24 && y < c.bottom + 24;
+  const under = (r) => r.width > 0 && x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24;
+  const covered = under(c) || under($("#brief").getBoundingClientRect());
   if (covered) map.easeTo({ center: [p.label_lon, p.label_lat], padding: mapPadding(), duration: 600 });
 }
 
@@ -782,12 +790,28 @@ function markScatter() {
 // ------------------------------------------------------------------ buscador
 // - Código postal: se resuelve en el navegador con data/codigos-postales.json (qué zonas reparte cada uno).
 //   Photon no sirve para esto: con un código suelto devuelve calles cualesquiera.
-// - Texto: primero las zonas (barrio, distrito o municipio) y, desde 3 letras, calles y direcciones con
+// - Urbanizaciones, colonias y pedanías: data/lugares.json dice en qué zona cae cada una. Abren la ficha de esa zona.
+// - Texto: primero las zonas (barrio, distrito o municipio) y esos lugares y, desde 3 letras, calles y direcciones con
 //   Photon (geocodificador abierto sobre OpenStreetMap). Al elegir una dirección se pone un pin y se abre
 //   la ficha de la zona que la contiene.
 const PHOTON = "https://photon.komoot.io/api/";
 const CM_BBOX = [-4.58, 39.88, -3.05, 41.17]; // Comunidad de Madrid
 function norm(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+// «Urbanización Parque Lagos» y «parquelagos» se buscan igual (como clave() en scripts/build_lugares.py)
+const GENERIC = /^(urbanizacion|urb|colonia|conjunto residencial|residencial|barrio)\b\.?\s*(de\s+)?/;
+function placeKey(s) {
+  const n = norm(s).trim();
+  return (n.replace(GENERIC, "") || n).replace(/[^a-z0-9]/g, "");
+}
+const zoneWhere = (id) => tpl(props(id).tipo_zona === "municipio" ? state.t.placeIn : state.t.placeInCapital, { z: props(id).nombre });
+function findPlaces(q, limit = 5) {
+  const k = placeKey(q);
+  if (k.length < 2) return [];
+  return state.lugares.filter((l) => l.key.includes(k))
+    .sort((x, y) => (y.key === k) - (x.key === k) || y.key.startsWith(k) - x.key.startsWith(k) || x.key.length - y.key.length)
+    .slice(0, limit);
+}
 
 // ¿En qué zona cae un punto? (par/impar sobre los anillos de cada polígono)
 function inRing(pt, ring) {
@@ -816,14 +840,20 @@ function placeLabel(pr) {
 }
 
 let pin;
-function showPlace(pt, label, outside = state.t.searchOutside) {
-  const id = zoneAt(pt);
-  pin?.remove(); markCp([]);
-  if (!id) { toast(outside); return; }
+function dropPin(pt, label, text = "") {
+  pin?.remove();
   const el = document.createElement("div");
   el.className = "addr-pin"; el.title = label;
+  if (text) el.innerHTML = `<span>${esc(text)}</span>`;
   pin = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(pt).addTo(map);
-  select(id, false);
+}
+// `lugar`: urbanización de la lista, que ya sabe su zona y da nombre al pin y a la ficha
+function showPlace(pt, label, outside = state.t.searchOutside, lugar = null) {
+  const id = lugar?.id ?? zoneAt(pt);
+  pin?.remove(); markCp([]);
+  if (!id) { toast(outside); return; }
+  dropPin(pt, label, lugar?.name);
+  select(id, false, lugar);
   map.flyTo({ center: pt, zoom: Math.max(map.getZoom(), 13), padding: mapPadding(), duration: 800 });
 }
 // Marca en el mapa las zonas de un código postal: contorno grueso y el resto atenuado
@@ -850,6 +880,7 @@ function initSearch() {
   let groups = [], options = [], active = -1, seq = 0, timer, message = "", credit = false;
   const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
   const zoneOption = (id) => ({ kind: "zone", id, main: props(id).nombre, sub: zoneSub(props(id)) });
+  const lugarOption = (l) => ({ kind: "lugar", lugar: l, zone: l.id, main: l.name, sub: zoneWhere(l.id) });
   const show = (gs, msg = "", withCredit = false) => {
     groups = gs.filter((g) => g.options.length);
     options = groups.flatMap((g) => g.options);
@@ -864,7 +895,7 @@ function initSearch() {
         const n = i++;
         return `<li role="option" id="opt-${n}" data-i="${n}" data-id="${esc(o.id ?? o.kind)}" aria-selected="${n === active}">
           <span class="search__ico">${icon(o.kind === "cp" ? "cp" : "pin", 16)}</span>
-          <span class="search__txt">${esc(o.main)}<small>${esc(o.sub)}</small></span>${o.kind === "zone" ? `<b>${fmt(state.scores.get(o.id), 0)}</b>` : ""}</li>`;
+          <span class="search__txt">${esc(o.main)}<small>${esc(o.sub)}</small></span>${o.zone ?? o.id ? `<b>${fmt(state.scores.get(o.zone ?? o.id), 0)}</b>` : ""}</li>`;
       }).join("")).join("")
       + (message ? `<li class="search__empty" role="presentation">${esc(message)}</li>` : "")
       + (credit ? `<li class="search__credit" role="presentation">Photon · © OpenStreetMap</li>` : "");
@@ -881,7 +912,8 @@ function initSearch() {
       // Al elegir una zona de un código postal se mantienen marcadas las demás
       if (!state.cpShown.includes(o.id)) markCp([]);
       select(o.id, true);
-    } else showPlace(o.pt, `${o.main} ${o.sub}`.trim());
+    } else if (o.kind === "lugar") showPlace(o.lugar.pt, `${o.main} · ${o.sub}`, undefined, o.lugar);
+    else showPlace(o.pt, `${o.main} ${o.sub}`.trim());
   };
 
   // Código postal completo → sus zonas (y se marcan en el mapa); incompleto → los que empiezan así
@@ -900,8 +932,9 @@ function initSearch() {
     show([{ title: tpl(t.searchCp, { cp: q }), options: zones.map(zoneOption) }]);
   }
 
-  async function geocode(q, zones, my) {
-    const t = state.t, base = { options: zones };
+  async function geocode(q, base, my) {
+    const t = state.t, found = base.some((g) => g.options.length);
+    const listed = new Set(base.flatMap((g) => g.options).map((o) => `${placeKey(o.main)}|${o.zone ?? o.id}`));
     try {
       const url = `${PHOTON}?q=${encodeURIComponent(q)}&limit=5&bbox=${CM_BBOX.join(",")}`;
       const ask = () => fetch(url, { signal: AbortSignal.timeout(6000) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -910,10 +943,11 @@ function initSearch() {
       if (my !== seq) return;
       const seen = new Set();
       const places = (j.features || []).map((f) => ({ kind: "place", ...placeLabel(f.properties), pt: f.geometry.coordinates }))
-        .filter((pl) => pl.main && !seen.has(pl.main + pl.sub) && seen.add(pl.main + pl.sub) && zoneAt(pl.pt));
-      show([base, { title: t.searchPlaces, options: places }], zones.length || places.length ? "" : t.searchEmpty, places.length > 0);
+        .filter((pl) => pl.main && !seen.has(pl.main + pl.sub) && seen.add(pl.main + pl.sub) && zoneAt(pl.pt)
+          && !listed.has(`${placeKey(pl.main)}|${zoneAt(pl.pt)}`));
+      show([...base, { title: t.searchPlaces, options: places }], found || places.length ? "" : t.searchEmpty, places.length > 0);
     } catch {
-      if (my === seq) show([base], zones.length ? "" : t.searchError);
+      if (my === seq) show(base, found ? "" : t.searchError);
     }
   }
 
@@ -928,8 +962,9 @@ function initSearch() {
       // Primero los nombres que empiezan por lo escrito; a igualdad, por encaje
       .sort((a, b) => norm(props(b).nombre).startsWith(q) - norm(props(a).nombre).startsWith(q)).slice(0, 5).map(zoneOption);
     const remote = raw.length >= 3;
-    show([{ options: zones }], zones.length ? "" : remote ? state.t.searchLoading : state.t.searchEmpty);
-    if (remote) timer = setTimeout(() => geocode(raw, zones, my), 350);
+    const base = [{ options: zones }, { title: state.t.searchLugares, options: findPlaces(raw).map(lugarOption) }];
+    show(base, base.some((g) => g.options.length) ? "" : remote ? state.t.searchLoading : state.t.searchEmpty);
+    if (remote) timer = setTimeout(() => geocode(raw, base, my), 350);
   }
   input.oninput = () => { active = -1; search(); };
   input.onfocus = () => { if (input.value.trim()) search(); };
@@ -958,14 +993,17 @@ function initSearch() {
 }
 
 // ------------------------------------------------------------------ ficha
-function select(id, fly = false) {
+function select(id, fly = false, place = null) {
+  if (id !== state.selected) state.brief = true;
+  if (state.place?.pt && !place) pin?.remove();
+  state.place = place;
   if (state.selected != null && map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id: state.selected }, { selected: false });
   state.selected = id;
   writeHash();
   renderTop5();
   markScatter();
   document.body.classList.toggle("has-card", id != null);
-  if (id == null) { $("#card").hidden = true; pin?.remove(); markCp([]); return; }
+  if (id == null) { $("#card").hidden = true; $("#brief").hidden = true; pin?.remove(); markCp([]); return; }
   if (map?.getSource("barrios")) map.setFeatureState({ source: "barrios", id }, { selected: true });
   renderCard();
   if (fly) flyTo(id); else ensureVisible(id);
@@ -1029,6 +1067,79 @@ function servicesSection(p) {
     ${block(t.placesDaily, DAILY)}${block(t.placesLeisure, LEISURE)}<p class="fine">${esc(t.placesNote)}</p></section>`;
 }
 
+// ------------------------------------------------------------------ resumen de la zona
+// Texto hecho con reglas a partir de los datos, sin nada escrito a mano por zona:
+// - Un criterio es un punto a favor si puntúa 60 o más y además mejora la media; en contra, si puntúa 40 o
+//   menos y además la empeora. Lo demás se queda en «normal».
+// - «Ideal si…» compara el puesto de la zona con los pesos de cada perfil.
+const GOOD_FROM = 60, BAD_TO = 40, MIN_GAP = 0.05;
+const IDEAL_TOP = 0.2, UNFIT_FROM = 0.6;
+let profileRanks;
+function rankIn(weights) {
+  const ids = [...state.byId.keys()].filter((id) => !props(id).baja_densidad);
+  const s = new Map(ids.map((id) => [id, score(props(id), weights)]));
+  return new Map(ids.sort((a, b) => s.get(b) - s.get(a)).map((id, i) => [id, i / ids.length]));
+}
+function verdictFor(id) {
+  const ids = state.ranking.filter((x) => !props(x).baja_densidad), at = ids.indexOf(id) / ids.length;
+  if (props(id).baja_densidad) return "empty";
+  return at < 0.1 ? "top" : at < 0.35 ? "good" : at < 0.7 ? "mid" : "low";
+}
+function briefLine(c, good, p) {
+  const t = state.t.brief, z = state.transit?.zonas[p.barrio_id], v = p[`${c}_valor`];
+  let s = tpl(t[good ? "pros" : "cons"][c], {
+    v: fmt(v, DECIMALS[c]), mean: fmt(state.meta.medias?.[c], DECIMALS[c]), e: fmt(rentFor(p), 0), m: state.size });
+  if (c === "transporte" && z) {
+    const pct = z.tren_a_pie || 0;
+    if (good ? pct >= 50 : pct < 50) s += ` ${pct ? tpl(t.rail, { p: fmt(pct, 0) }) : t.noRail}`;
+  }
+  return s;
+}
+function briefHtml(id) {
+  const p = props(id), t = state.t.brief, mean = state.meta.medias || {};
+  // Una diferencia de menos del 5 % con la media no es un punto a favor ni en contra
+  const gap = (c) => (HIGHER_IS_BETTER[c] ? 1 : -1) * (p[`${c}_valor`] - mean[c]) / Math.abs(mean[c] || 1);
+  const n = (c) => p[`${c}_norm`];
+  const has = CRITERIA.filter((c) => n(c) != null);
+  const good = has.filter((c) => n(c) >= GOOD_FROM && gap(c) >= MIN_GAP).sort((a, b) => n(b) - n(a));
+  const bad = has.filter((c) => n(c) <= BAD_TO && gap(c) <= -MIN_GAP).sort((a, b) => n(a) - n(b));
+  const mid = has.filter((c) => !good.includes(c) && !bad.includes(c)).map((c) => state.t.criteria[c].name.toLowerCase());
+  const and = state.t.tipoWords.and;
+  const join = (xs, last = and) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")}${last}${xs.at(-1)}` : xs.join("");
+  let ideal = "";
+  if (!p.baja_densidad) {
+    profileRanks ??= Object.keys(PROFILES).filter((k) => k !== "equilibrado").map((k) => [k, rankIn(PROFILES[k])]);
+    const at = profileRanks.map(([k, r]) => [k, r.get(id)]).sort((a, b) => a[1] - b[1]);
+    const yes = at.filter(([, x]) => x < IDEAL_TOP).slice(0, 2).map(([k]) => t.who[k]);
+    const no = at.filter(([, x]) => x >= UNFIT_FROM).slice(-2).map(([k]) => t.who[k]);
+    ideal = [yes.length ? tpl(t.ideal, { a: join(yes, t.or) }) : "", no.length ? tpl(t.unfit, { a: join(no, t.or) }) : ""].filter(Boolean).join(" ");
+  }
+  const list = (cs, ok) => cs.length ? `<h4 class="${ok ? "good" : "bad"}">${esc(ok ? t.good : t.bad)}</h4>
+    <ul>${cs.map((c) => `<li data-k="${c}"><span class="k-icon k-icon--sm">${icon(c, 14)}</span><span>${esc(briefLine(c, ok, p))}</span></li>`).join("")}</ul>` : "";
+  return `<p class="brief__verdict">${esc(t.verdict[verdictFor(id)])}</p>
+    ${ideal ? `<p>${esc(ideal)}</p>` : ""}
+    ${list(good, true)}${list(bad, false)}
+    ${mid.length ? `<p class="muted">${esc(tpl(t.mid, { a: join(mid) }))}</p>` : ""}
+    ${state.place?.pt ? `<p class="muted">${esc(tpl(t.placeNote, { z: p.nombre, l: state.place.name }))}</p>` : ""}`;
+}
+// Con sitio, a la izquierda de la ficha y debajo de las categorías del mapa; si no, dentro de la ficha
+function renderBrief(html) {
+  const el = $("#brief"), t = state.t;
+  el.hidden = !state.brief;
+  document.body.classList.toggle("has-brief", state.brief);
+  if (!state.brief) return;
+  el.setAttribute("aria-label", t.brief.title);
+  el.innerHTML = `<header><h3 class="eyebrow">${esc(t.brief.title)}</h3>
+    <button class="icon-btn icon-btn--sm" id="brief-close" type="button" aria-label="${esc(t.brief.close)}">
+      <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>${html}`;
+  $("#brief-close").onclick = () => { state.brief = false; renderCard(); $("#card-close").focus(); };
+  placeBrief();
+}
+function placeBrief() {
+  const v = $("#views");
+  $("#brief").style.top = `${v.offsetTop + v.offsetHeight + 10}px`;
+}
+
 function renderCard() {
   const id = state.selected;
   if (id == null) return;
@@ -1054,13 +1165,15 @@ function renderCard() {
         state.budget != null ? `<br><b>${esc(tpl(t.budgetZoneM2, { e: fmt(state.budget, 0), m: fmt(state.budget / v, 0) }))}</b>` : ""}</div>` : ""}
     </li>`;
   }).join("");
+  const brief = briefHtml(id), place = state.place?.pt ? state.place.name : "";
   const airFar = p.aire_dist_estacion_m > AIR_FAR_M;
   const card = $("#card");
   card.hidden = false;
   card.innerHTML = `
     <div class="card__grip" aria-hidden="true"></div>
     <header class="card__head">
-      <div><span class="eyebrow">${esc(zoneSub(p))}</span><h2>${esc(p.nombre)}</h2></div>
+      <div><span class="eyebrow">${esc(zoneSub(p))}</span><h2>${esc(p.nombre)}</h2>
+        ${place ? `<p class="card__place">${icon("pin", 14)}<span>${esc(tpl(t.placeBelongs, { l: place }))}</span></p>` : ""}</div>
       <button class="icon-btn" id="card-close" type="button" aria-label="${esc(t.close)}">
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </header>
@@ -1076,6 +1189,7 @@ function renderCard() {
     <div class="card__stack">${stackBar(id)}</div>
     ${out ? `<p class="note">${esc(t[out])}</p>` : ""}
     ${why ? `<p class="why">${why}</p>` : ""}
+    <section class="brief brief--inline"><h3 class="eyebrow">${esc(t.brief.title)}</h3>${brief}</section>
     ${p.baja_densidad ? `<p class="note">${esc(t.lowDensity)}</p>` : ""}
     <h3 class="eyebrow">${esc(t.whyTitle)}</h3>
     <ul class="metrics">${metrics}</ul>
@@ -1092,6 +1206,7 @@ function renderCard() {
       <button class="btn ${inCompare ? "" : "btn--primary"}" id="card-compare" type="button">${esc(inCompare ? t.compareRemove : t.compareAdd)}</button>
       <button class="btn" id="card-share" type="button">${esc(t.share)}</button>
     </div>`;
+  renderBrief(brief);
   $("#card-close").onclick = () => select(null);
   $("#card-compare").onclick = () => toggleCompare(id);
   $("#card-share").onclick = share;
@@ -1258,13 +1373,23 @@ async function main() {
   initMap();
   initSearch();
   renderAll();
-  if (openId) { select(openId); map.once("idle", () => flyTo(openId)); }
+  new ResizeObserver(placeBrief).observe($("#views"));
+  if (openId) { select(openId, false, state.place); map.once("idle", () => flyTo(openId)); }
 
   getJSON("data/transporte.json").then((j) => {
     state.transit = j;
     if (state.view === "transporte") { rankView(); paint(); renderTop5(); }
     if (state.selected != null) renderCard();
   }).catch(() => { /* sin el fichero, la ficha solo enseña el total de salidas */ });
+  getJSON("data/lugares.json").then(({ lugares }) => {
+    state.lugares = lugares.filter(([, id]) => state.byId.has(id))
+      .map(([name, id, lon, lat]) => ({ name, id, pt: [lon, lat], key: placeKey(name) }));
+    if (!state.place) return;
+    const l = state.lugares.find((x) => x.name === state.place.name && x.id === state.selected);
+    state.place = l || null;
+    if (l) dropPin(l.pt, l.name, l.name);
+    writeHash(); renderCard();
+  }).catch(() => { state.place = null; /* sin el fichero, las urbanizaciones se buscan con Photon */ });
   getJSON("data/codigos-postales.json").then(({ cp }) => {
     state.cps = cp;
     for (const [code, zones] of Object.entries(cp)) {
