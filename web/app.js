@@ -104,9 +104,9 @@ function stackBar(id, weights) {
 const pickWeights = () => Object.fromEntries(CRITERIA.map((c) => [c, state.picks.includes(c) ? 1 : 0]));
 // Nota combinada de las categorías elegidas (todas cuentan igual); sin dato en alguna, no hay nota
 const mixScore = (p) => state.picks.some((c) => p[`${c}_norm`] == null) ? null : score(p, pickWeights());
+// Una zona sin metro o sin cines queda en gris: no compite, y los colores se reparten entre las que tienen
 function partValue(p, part) {
-  if (MODES.includes(part)) return state.transit ? state.transit.zonas[p.barrio_id]?.salidas?.[part] ?? 0 : null;
-  return p[`serv_${part}`] ?? null;
+  return (MODES.includes(part) ? state.transit?.zonas[p.barrio_id]?.salidas?.[part] : p[`serv_${part}`]) || null;
 }
 const isPart = (view = state.view) => !!state.part && PARTS[view]?.includes(state.part);
 const viewUnit = () => !isPart() ? state.t.criteria[state.view]?.unit
@@ -123,7 +123,7 @@ function setPicks(picks) {
 function rankView() {
   if (state.view === "score" || state.view === "tipo") { state.list = state.eligible; return; }
   const sign = state.view === "multi" || HIGHER_IS_BETTER[state.view] ? -1 : 1;
-  state.list = state.eligible.map((id, i) => [id, viewValue(id), i]).filter(([, v]) => v != null && !(isPart() && v === 0))
+  state.list = state.eligible.map((id, i) => [id, viewValue(id), i]).filter(([, v]) => v != null)
     .sort((a, b) => sign * (a[1] - b[1]) || a[2] - b[2]).map(([id]) => id);
 }
 
@@ -373,7 +373,7 @@ function addLayers() {
     tip.innerHTML = `<span class="tooltip__dot" style="background:${viewColor(f.id)}"></span>
       <span><b>${esc(p.nombre)}</b><small>${esc(zoneSub(p))}</small></span>
       ${isTipo ? `<span class="tooltip__tipo">${v == null ? "" : esc(tipoName(v))}</span>` : `<span class="tooltip__score">${crit
-        ? `${v == null ? "–" : fmt(v, viewDecimals())}<small>${esc(viewUnit())}</small>`
+        ? `${v == null ? (isPart() ? "0" : "–") : fmt(v, viewDecimals())}<small>${esc(viewUnit())}</small>`
         : fmt(v, 0)}</span>`}
       ${state.view === "score" && v != null ? stackBar(f.id) : state.view === "multi" && v != null ? stackBar(f.id, pickWeights()) : ""}
       ${rent ? `<span class="tooltip__out">${esc(rent)}</span>` : ""}
@@ -507,7 +507,7 @@ function renderTop5() {
   const crits = CRITERIA.includes(view) || view === "multi" ? state.picks : [];
   $("#results-title").innerHTML = crits.length
     ? `<span class="results__icons">${crits.map((c) => `<span class="k-icon k-icon--sm" data-k="${c}">${icon(c, 14)}</span>`).join("")}</span>
-       <span>${esc(tpl(t.topTitle, { n: shown.length || TOP }))}<small>${esc(crits.length > 1 ? crits.map((c) => t.criteria[c].short).join(" + ") : `${viewName()} · ${viewUnit()}`)}</small></span>`
+       <span>${esc(shown.length < TOP ? t.topAny : tpl(t.topTitle, { n: shown.length }))}<small>${esc(crits.length > 1 ? crits.map((c) => t.criteria[c].short).join(" + ") : `${viewName()} · ${viewUnit()}`)}</small></span>`
     : esc(state.expanded ? t.topMine : t.top5);
   // Transporte y servicios se pueden abrir por partes: metro, cercanías, colegios, restaurantes…
   const parts = (PARTS[view] || []).filter((x) => MODES.includes(x) ? state.transit : [...state.byId.values()].some((f) => f.properties[`serv_${x}`] > 0));

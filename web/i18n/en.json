@@ -456,5 +456,6 @@
   "calcMuni": "Towns",
   "calcBarrios": "Madrid neighbourhoods",
   "calcRent": "A {m} m² flat costs ≈ €{e} a month (€{u}/m²)",
-  "calcPrice": "a month for {m} m² (€{u}/m²)"
+  "calcPrice": "a month for {m} m² (€{u}/m²)",
+  "topAny": "Best areas"
 }

@@ -456,5 +456,6 @@
   "calcMuni": "Municipios",
   "calcBarrios": "Barrios de Madrid",
   "calcRent": "Un piso de {m} m² cuesta ≈ {e} € al mes ({u} €/m²)",
-  "calcPrice": "al mes por {m} m² ({u} €/m²)"
+  "calcPrice": "al mes por {m} m² ({u} €/m²)",
+  "topAny": "Las mejores zonas"
 }
