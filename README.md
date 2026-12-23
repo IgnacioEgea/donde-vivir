@@ -135,4 +135,4 @@ Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: e
 ## Licencias y atribución
 
 - Código: MIT.
-- Datos: © Ayuntamiento de Madrid (CC BY 4.0), © Comunidad de Madrid (CC BY 4.0), INE, MITECO, Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT Madrid, © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.
+- Datos: © Ayuntamiento de Madrid (CC BY 4.0), © Comunidad de Madrid (CC BY 4.0), INE, MITECO, Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT de Madrid (*Powered by EMT de Madrid*), © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.

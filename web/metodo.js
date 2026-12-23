@@ -1,5 +1,5 @@
 // Página de metodología: todo el texto sale de i18n/<lang>.json → method
-import { CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, dateFormatter } from "./common.js";
+import { CREDITS, CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, dateFormatter } from "./common.js";
 
 let lang = initialLang();
 const metaP = getJSON("data/meta.json").catch(() => getJSON("data/meta-demo.json"));
@@ -23,6 +23,7 @@ async function render() {
   $("#sources").innerHTML = [...(meta.fuentes || []), ...cps.fuentes.map((s) => ({ ...s, descargado: cps.generado }))].map((s) => `<li>
       <a href="${esc(s.ficha)}" target="_blank" rel="noopener">${esc(s.titulo)}</a>
       <small>${esc(s.licencia || "")}${s.descargado ? ` · ${esc(m.downloaded.replace("{d}", fmtDate(s.descargado)))}` : ""}</small></li>`).join("");
+  $("#credits").innerHTML = CREDITS;
   $("#updated").textContent = meta.generado ? t.updated.replace("{d}", fmtDate(meta.generado)) : "";
 }
 

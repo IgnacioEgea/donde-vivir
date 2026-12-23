@@ -2,7 +2,7 @@
 // Sin build: MapLibre se carga desde CDN en index.html; el resto son módulos ES.
 
 import {
-  CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, localGet, localSet, numberFormatter, dateFormatter,
+  CREDITS, CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, localGet, localSet, numberFormatter, dateFormatter,
 } from "./common.js";
 
 // true = "más alto es mejor" en el valor real (para decir si la diferencia con la media es buena)
@@ -311,7 +311,7 @@ function initMap() {
     bounds: dataBounds(),
     fitBoundsOptions: { padding: $("#map").clientWidth >= CARD_SIDE_MIN_W ? { top: 90, right: 360, bottom: 24, left: 24 } : { top: 60, right: 24, bottom: 24, left: 24 } },
     minZoom: 6, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
-    attributionControl: { compact: true, customAttribution: "Datos: Ayto. de Madrid, MIVAU, CRTM, EMT, © OpenStreetMap" },
+    attributionControl: { compact: true, customAttribution: `Datos: Ayto. de Madrid, Comunidad de Madrid, INE, MITECO, MIVAU · ${CREDITS}` },
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -323,10 +323,10 @@ function initMap() {
   const fallback = setTimeout(useBlank, 5000);
   map.on("error", (e) => { if (!map.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message))) useBlank(); });
   map.on("style.load", () => { ready = true; clearTimeout(fallback); addLayers(); });
-  // La atribución compacta se abre sola al cargar y tapa la leyenda: empieza plegada (botón «i»)
-  map.once("load", () => {
-    document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-  });
+  // La atribución se ve al cargar y se pliega (botón «i») a los 5 segundos o al mover el mapa,
+  // como pide la guía de OpenStreetMap. MapLibre ya la pliega al arrastrar; aquí, el resto
+  const foldCredits = () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  map.once("load", () => setTimeout(foldCredits, 5000));
 }
 
 function hatchImage() {
@@ -1306,6 +1306,7 @@ function renderAll() {
   $("#search").setAttribute("aria-label", state.t.searchPlaceholder);
   $("#method-link").href = `metodologia.html${state.lang === "en" ? "?lang=en" : ""}`;
   $("#about-link").href = `sobre.html${state.lang === "en" ? "?lang=en" : ""}`;
+  $("#credits").innerHTML = CREDITS;
   $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
   $("#demo-banner").textContent = state.t.demoBanner;
   document.title = `${state.t.title} · ${state.t.city}`;
