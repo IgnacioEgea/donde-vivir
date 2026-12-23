@@ -1,0 +1,36 @@
+barrio_id,nombre,vias,pct_residencial_cerca
+m28005,Alcalá de Henares,A-2,3.9
+m28006,Alcobendas,A-1,2.7
+m28007,Alcorcón,A-5,1.1
+m28022,Boadilla del Monte,M-50,2.5
+m28027,Buitrago del Lozoya,A-1,23.7
+m28030,La Cabrera,A-1,8.0
+m28045,Colmenar Viejo,A-1,2.2
+m28047,Collado Villalba,"A-6, AP-6",7.6
+m28060,Fuentidueña de Tajo,A-3,1.5
+m28061,Galapagar,A-6,1.7
+m28064,Gascones,A-1,8.6
+m28065,Getafe,"A-42, M-50",3.4
+m28068,Guadarrama,AP-6,0.9
+m28080,Majadahonda,"A-6, M-50",1.0
+m28086,El Molar,A-1,1.8
+m28092,Móstoles,A-5,1.2
+m28096,Navalcarnero,A-5,2.2
+m28106,Parla,A-42,3.2
+m28110,Perales de Tajuña,A-3,8.9
+m28113,Pinto,A-4,4.5
+m28115,Pozuelo de Alarcón,M-40,1.4
+m28123,Rivas-Vaciamadrid,"A-3, M-50",2.2
+m28126,Robregordo,A-1,42.5
+m28127,Las Rozas de Madrid,A-6,7.7
+m28129,San Agustín del Guadalix,A-1,11.5
+m28134,San Sebastián de los Reyes,A-1,3.1
+m28138,La Serna del Monte,A-1,0.8
+m28143,Somosierra,A-1,74.1
+m28148,Torrejón de Ardoz,A-2,3.7
+m28149,Torrejón de la Calzada,A-42,3.9
+m28152,Torrelodones,A-6,17.2
+m28161,Valdemoro,A-4,6.6
+m28169,Venturada,A-1,0.9
+m28180,Villarejo de Salvanés,A-3,21.3
+m28901,Lozoyuela-Navas-Sieteiglesias,A-1,45.2

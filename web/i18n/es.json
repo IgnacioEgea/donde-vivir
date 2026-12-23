@@ -115,6 +115,8 @@
   "worse": "peor",
   "same": "en la media",
   "noData": "Sin datos",
+  "noiseGapShort": "Dato incompleto",
+  "noiseGap": "Al mapa oficial de ruido le falta aquí un tramo de autovía ({v}). El ruido real será mayor y la nota puede salir algo alta.",
   "rank": "Puesto {n} de {total} zonas con vivienda",
   "municipality": "Municipio",
   "capitalDistrict": "Madrid · {d}",
@@ -230,6 +232,7 @@
       "Las fuentes tienen fechas distintas (ruido 2021, alquiler 2024, aire 2025). Cada una se indica abajo.",
       "Un municipio grande puede tener zonas muy distintas entre sí (el casco, las urbanizaciones); aquí se resume en un solo valor ponderado por población.",
       "Fuera de la capital, el ruido solo tiene en cuenta grandes carreteras, ferrocarriles y aeropuertos (mapas del MITECO). El ruido de las calles no cuenta, porque el MITECO solo tiene mapa de algunas ciudades y se mediría a cada municipio con una vara distinta.",
+      "Al mapa de ruido del MITECO le faltan tramos de varias autovías (A-1 a A-6, A-42, AP-6, M-40 y M-50). En los 35 municipios con viviendas cerca de esos tramos el dato es un mínimo: la ficha lo avisa, no entran en la categoría «Ruido» y su nota puede salir algo alta.",
       "El GTFS de Metro que publica el Consorcio no trae los viajes de la línea 3. La reconstruimos con sus estaciones y una estimación: un tren cada 4 minutos en hora punta y 2 minutos entre estaciones."
     ],
     "sourcesTitle": "Fuentes y licencias",

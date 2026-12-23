@@ -115,6 +115,8 @@
   "worse": "worse",
   "same": "about average",
   "noData": "No data",
+  "noiseGapShort": "Incomplete data",
+  "noiseGap": "The official noise map is missing a stretch of motorway here ({v}). Real noise will be higher and the score may be a little too high.",
   "rank": "Ranked {n} of {total} residential areas",
   "municipality": "Town",
   "capitalDistrict": "Madrid · {d}",
@@ -230,6 +232,7 @@
       "Sources come from different years (noise 2021, rent 2024, air 2025). Each one is listed below.",
       "A large town can contain very different areas (the old centre, outlying estates); here it is summed up in a single population-weighted value.",
       "Outside the capital, noise only covers major roads, railways and airports (MITECO maps). Street noise is left out, because MITECO only maps some cities and towns would be measured unevenly.",
+      "The MITECO noise map is missing stretches of several motorways (A-1 to A-6, A-42, AP-6, M-40 and M-50). In the 35 towns with homes near those stretches the value is a minimum: the card says so, they are left out of the “Noise” category and their score may be a little too high.",
       "The Metro GTFS published by the transport authority has no line 3 trips. We rebuild the line from its stations with an estimate: a train every 4 minutes at rush hour and 2 minutes between stations."
     ],
     "sourcesTitle": "Sources and licences",

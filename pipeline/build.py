@@ -139,6 +139,11 @@ def main() -> int:
         if falta.any():
             df.loc[falta, "ruido_valor"] = prev.set_index("barrio_id")["ruido_valor"].reindex(df.index[falta])
             print(f"  · Ruido: {int(falta.sum())} barrios conservan el valor publicado del mapa de 2021")
+    # Donde al mapa del MITECO le falta una autovía, lo medido es un mínimo: la web lo avisa.
+    # No se borra el valor: sin él, la nota de esas zonas bajaría 6-11 puntos, mucho más que
+    # lo que pesa el tramo que falta
+    df["ruido_falta"] = ind.autovias_sin_mapa(RAW.parent / "external").reindex(df.index)
+    print(f"  · Ruido: {int(df['ruido_falta'].notna().sum())} municipios con dato incompleto (falta una autovía en el mapa oficial)")
     df["aire_dist_estacion_m"] = agg(aire_dist).reindex(df.index).round(0)
     serv_z = pd.DataFrame({c: agg(serv[c]).reindex(df.index) for c in serv.columns})
     for c in serv_z.columns:
