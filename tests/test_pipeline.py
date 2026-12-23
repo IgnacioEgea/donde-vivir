@@ -18,6 +18,7 @@ import build  # noqa: E402
 import indicators as ind  # noqa: E402
 from normalize import CRITERIOS, normalize, score  # noqa: E402
 
+ROOT = Path(__file__).resolve().parent.parent
 X0, Y0 = 440000, 4474000  # centro de Madrid en EPSG:25830
 
 
@@ -368,3 +369,20 @@ def test_nombre_estacion():
     from transporte_detalle import _nombre_estacion as f
     assert [f(x) for x in ("ALFONSO XIII", "PRINCIPE DE VERGARA", "SAN FERMIN-ORCASUR", "ODONNELL", "Méndez Álvaro")] == \
         ["Alfonso XIII", "Príncipe de Vergara", "San Fermín-Orcasur", "O'Donnell", "Méndez Álvaro"]
+
+
+def test_autovias_sin_mapa(tmp_path):
+    assert ind.autovias_sin_mapa(tmp_path).empty  # sin el fichero, nada cambia
+    (tmp_path / "ruido_incompleto.csv").write_text('barrio_id,nombre,vias\nm28047,Collado Villalba,"A-6, AP-6"\n')
+    assert ind.autovias_sin_mapa(tmp_path)["m28047"] == "A-6, AP-6"
+
+
+def test_datos_publicados_avisan_del_ruido_incompleto():
+    """La web tiene que saber en qué municipios falta una autovía."""
+    gj = json.loads((ROOT / "web" / "data" / "barrios.geojson").read_text())
+    p = {f["properties"]["barrio_id"]: f["properties"] for f in gj["features"]}
+    falta = ind.autovias_sin_mapa(ROOT / "data" / "external")
+    assert len(falta) and set(falta.index) <= set(p)
+    for bid, vias in falta.items():
+        assert p[bid]["ruido_falta"] == vias
+    assert sum(bool(q.get("ruido_falta")) for q in p.values()) == len(falta)

@@ -2,7 +2,7 @@
 // Sin build: MapLibre se carga desde CDN en index.html; el resto son módulos ES.
 
 import {
-  CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, localGet, localSet, numberFormatter, dateFormatter,
+  CREDITS, CRITERIA, $, getJSON, esc, icon, initialLang, loadLang, localGet, localSet, numberFormatter, dateFormatter,
 } from "./common.js";
 
 // true = "más alto es mejor" en el valor real (para decir si la diferencia con la media es buena)
@@ -105,7 +105,7 @@ function stackBar(id, weights) {
 // ------------------------------------------------------------------ categorías elegidas
 const pickWeights = () => Object.fromEntries(CRITERIA.map((c) => [c, state.picks.includes(c) ? 1 : 0]));
 // Nota combinada de las categorías elegidas (todas cuentan igual); sin dato en alguna, no hay nota
-const mixScore = (p) => state.picks.some((c) => p[`${c}_norm`] == null) ? null : score(p, pickWeights());
+const mixScore = (p) => state.picks.some((c) => p[`${c}_norm`] == null || (c === "ruido" && p.ruido_falta)) ? null : score(p, pickWeights());
 // Una zona sin metro o sin cines queda en gris: no compite, y los colores se reparten entre las que tienen
 function partValue(p, part) {
   return (MODES.includes(part) ? state.transit?.zonas[p.barrio_id]?.salidas?.[part] : p[`serv_${part}`]) || null;
@@ -152,7 +152,9 @@ function recompute() {
 // Valor que colorea el mapa: el encaje o el valor real del criterio elegido
 const viewValue = (id, view = state.view) => view === "score" ? state.scores.get(id)
   : view === "tipo" ? props(id).tipo : view === "multi" ? mixScore(props(id))
-  : isPart(view) ? partValue(props(id), state.part) : props(id)[`${view}_valor`];
+  : isPart(view) ? partValue(props(id), state.part)
+  : view === "ruido" && props(id).ruido_falta ? null // dato incompleto: ni color ni puesto en «menos ruido»
+  : props(id)[`${view}_valor`];
 const hasTipos = () => Array.isArray(state.meta?.tipos) && state.meta.tipos.length > 0;
 
 // Nombre de un tipo a partir de su centroide: sus dos puntos fuertes (≥ 60) y flojos (≤ 30)
@@ -309,7 +311,7 @@ function initMap() {
     bounds: dataBounds(),
     fitBoundsOptions: { padding: $("#map").clientWidth >= CARD_SIDE_MIN_W ? { top: 90, right: 360, bottom: 24, left: 24 } : { top: 60, right: 24, bottom: 24, left: 24 } },
     minZoom: 6, maxZoom: 16.5, dragRotate: false, pitchWithRotate: false,
-    attributionControl: { compact: true, customAttribution: "Datos: Ayto. de Madrid, MIVAU, CRTM, EMT, © OpenStreetMap" },
+    attributionControl: { compact: true, customAttribution: `Datos: Ayto. de Madrid, Comunidad de Madrid, INE, MITECO, MIVAU · ${CREDITS}` },
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -321,10 +323,10 @@ function initMap() {
   const fallback = setTimeout(useBlank, 5000);
   map.on("error", (e) => { if (!map.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message))) useBlank(); });
   map.on("style.load", () => { ready = true; clearTimeout(fallback); addLayers(); });
-  // La atribución compacta se abre sola al cargar y tapa la leyenda: empieza plegada (botón «i»)
-  map.once("load", () => {
-    document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-  });
+  // La atribución se ve al cargar y se pliega (botón «i») a los 5 segundos o al mover el mapa,
+  // como pide la guía de OpenStreetMap. MapLibre ya la pliega al arrastrar; aquí, el resto
+  const foldCredits = () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  map.once("load", () => setTimeout(foldCredits, 5000));
 }
 
 function hatchImage() {
@@ -1103,12 +1105,15 @@ function briefLine(c, good, p) {
   }
   return s;
 }
+// Municipios con el ruido a medias: al mapa oficial le falta una autovía
+const noiseGap = (p) => tpl(state.t.noiseGap, { v: p.ruido_falta });
 function briefHtml(id) {
   const p = props(id), t = state.t.brief, mean = state.meta.medias || {};
   // Una diferencia de menos del 5 % con la media no es un punto a favor ni en contra
   const gap = (c) => (HIGHER_IS_BETTER[c] ? 1 : -1) * (p[`${c}_valor`] - mean[c]) / Math.abs(mean[c] || 1);
   const n = (c) => p[`${c}_norm`];
-  const has = CRITERIA.filter((c) => n(c) != null);
+  const noKey = (k) => PROFILE_KEY[k] && PROFILE_KEY[k] === "ruido" && !!p.ruido_falta; // con el ruido a medias no se recomienda (ni desaconseja) por tranquilidad
+  const has = CRITERIA.filter((c) => n(c) != null && !(c === "ruido" && p.ruido_falta));
   const good = has.filter((c) => n(c) >= GOOD_FROM && gap(c) >= MIN_GAP).sort((a, b) => n(b) - n(a));
   const bad = has.filter((c) => n(c) <= BAD_TO && gap(c) <= -MIN_GAP).sort((a, b) => n(a) - n(b));
   const mid = has.filter((c) => !good.includes(c) && !bad.includes(c)).map((c) => state.t.criteria[c].name.toLowerCase());
@@ -1118,8 +1123,8 @@ function briefHtml(id) {
   if (!p.baja_densidad) {
     profileRanks ??= Object.keys(PROFILES).filter((k) => k !== "equilibrado").map((k) => [k, rankIn(PROFILES[k])]);
     const at = profileRanks.map(([k, r]) => [k, r.get(id)]).sort((a, b) => a[1] - b[1]);
-    const yes = at.filter(([k, x]) => x < IDEAL_TOP && !bad.includes(PROFILE_KEY[k])).slice(0, 2).map(([k]) => t.who[k]);
-    const no = at.filter(([k, x]) => x >= UNFIT_FROM && !good.includes(PROFILE_KEY[k])).slice(-2).map(([k]) => t.who[k]);
+    const yes = at.filter(([k, x]) => x < IDEAL_TOP && !noKey(k) && !bad.includes(PROFILE_KEY[k])).slice(0, 2).map(([k]) => t.who[k]);
+    const no = at.filter(([k, x]) => x >= UNFIT_FROM && !noKey(k) && !good.includes(PROFILE_KEY[k])).slice(-2).map(([k]) => t.who[k]);
     ideal = [yes.length ? tpl(t.ideal, { a: join(yes, t.or) }) : "", no.length ? tpl(t.unfit, { a: join(no, t.or) }) : ""].filter(Boolean).join(" ");
   }
   const list = (cs, ok) => cs.length ? `<h4 class="${ok ? "good" : "bad"}">${esc(ok ? t.good : t.bad)}</h4>
@@ -1127,6 +1132,7 @@ function briefHtml(id) {
   return `<p class="brief__verdict">${esc(t.verdict[verdictFor(id)])}</p>
     ${ideal ? `<p>${esc(ideal)}</p>` : ""}
     ${list(good, true)}${list(bad, false)}
+    ${p.ruido_falta ? `<p class="muted">${esc(noiseGap(p))}</p>` : ""}
     ${mid.length ? `<p class="muted">${esc(tpl(t.mid, { a: join(mid) }))}</p>` : ""}
     ${state.place?.pt ? `<p class="muted">${esc(tpl(t.placeNote, { z: p.nombre, l: state.place.name }))}</p>` : ""}`;
 }
@@ -1156,8 +1162,9 @@ function renderCard() {
   const pos = state.eligible.indexOf(id) + 1;
   const inCompare = state.compare.includes(id);
   const { active, adds, misses } = contributions(p), out = filteredOut(p);
+  const gap = (c) => c === "ruido" && !!p.ruido_falta; // lo medido es un mínimo
   const names = (cs) => cs.map((c) => `<b>${esc(t.criteria[c].name)}</b>`).join(t.tipoWords.and);
-  const suma = [...active].sort((a, b) => adds(b) - adds(a)).filter((c) => p[`${c}_norm`] >= 50).slice(0, 2);
+  const suma = [...active].sort((a, b) => adds(b) - adds(a)).filter((c) => p[`${c}_norm`] >= 50 && !gap(c)).slice(0, 2);
   const lastra = [...active].sort((a, b) => misses(b) - misses(a)).filter((c) => p[`${c}_norm`] < 50).slice(0, 2);
   const why = [suma.length ? tpl(t.whyAdds, { a: names(suma) }) : "", lastra.length ? tpl(t.whyDrags, { a: names(lastra) }) : ""]
     .filter(Boolean).join(" ");
@@ -1165,10 +1172,11 @@ function renderCard() {
     const crit = t.criteria[c], v = p[`${c}_valor`], n = p[`${c}_norm`], w = state.weights[c];
     return `<li class="metric ${active.includes(c) ? "" : "is-off"}" data-k="${c}">
       <div class="metric__top"><span class="metric__name"><span class="k-icon k-icon--sm">${icon(c, 14)}</span>${esc(crit.name)} ${weightDots(w)}</span>
-        <span class="metric__val">${v == null ? esc(t.noData) : fmt(v, DECIMALS[c])} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
+        <span class="metric__val">${v == null ? esc(t.noData) : `${gap(c) ? "≥ " : ""}${fmt(v, DECIMALS[c])}`} <span class="metric__unit">${v == null ? "" : esc(crit.unit)}</span></span></div>
       <div class="bar" role="img" aria-label="${fmt(n, 0)}/100"><span style="width:${n ?? 0}%"></span><i style="left:${state.meanNorm[c]}%"></i></div>
-      <div class="metric__foot">${delta(c, v)}<span class="contrib">${active.includes(c)
+      <div class="metric__foot">${gap(c) ? `<span class="delta">${esc(t.noiseGapShort)}</span>` : delta(c, v)}<span class="contrib">${active.includes(c)
         ? esc(tpl(t.contrib, { p: fmt(adds(c), 1) })) : esc(t.contribOff)}</span></div>
+      ${gap(c) ? `<div class="metric__extra">${esc(noiseGap(p))}</div>` : ""}
       ${c === "alquiler" && v != null ? `<div class="metric__extra">${esc(tpl(t.budgetZone, { e: fmt(rentFor(p), 0), m: state.size }))}${
         state.budget != null ? `<br><b>${esc(tpl(t.budgetZoneM2, { e: fmt(state.budget, 0), m: fmt(state.budget / v, 0) }))}</b>` : ""}</div>` : ""}
     </li>`;
@@ -1298,6 +1306,7 @@ function renderAll() {
   $("#search").setAttribute("aria-label", state.t.searchPlaceholder);
   $("#method-link").href = `metodologia.html${state.lang === "en" ? "?lang=en" : ""}`;
   $("#about-link").href = `sobre.html${state.lang === "en" ? "?lang=en" : ""}`;
+  $("#credits").innerHTML = CREDITS;
   $("#updated").textContent = state.meta.generado ? tpl(state.t.updated, { d: fmtDate(state.meta.generado) }) : "";
   $("#demo-banner").textContent = state.t.demoBanner;
   document.title = `${state.t.title} · ${state.t.city}`;

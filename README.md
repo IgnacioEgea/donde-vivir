@@ -122,6 +122,12 @@ python pipeline/prepare_ruido_mer.py ruta/a/la/carpeta
 
 Genera `data/external/ruido_mer_cm.geojson` con las zonas de 65 dB o más recortadas a la Comunidad.
 
+A ese mapa le faltan tramos de varias autovías del Estado. `scripts/build_ruido_incompleto.py` los localiza y guarda en `data/external/ruido_incompleto.csv` los municipios con viviendas cerca. La web avisa de que su dato de ruido es un mínimo:
+
+```bash
+python scripts/build_ruido_incompleto.py ruta/a/mer-carreteras_lden.zip
+```
+
 ## Publicación
 
 Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: el proyecto usa `web` como directorio raíz, sin comando de build, y cada push a `main` despliega solo.
@@ -129,4 +135,4 @@ Publicada en Vercel: **https://donde-vivir.vercel.app**. Es una web estática: e
 ## Licencias y atribución
 
 - Código: MIT.
-- Datos: © Ayuntamiento de Madrid (CC BY 4.0), © Comunidad de Madrid (CC BY 4.0), INE, MITECO, Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT Madrid, © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.
+- Datos: © Ayuntamiento de Madrid (CC BY 4.0), © Comunidad de Madrid (CC BY 4.0), INE, MITECO, Ministerio de Vivienda y Agenda Urbana, Consorcio Regional de Transportes de Madrid (*Powered by CRTM*), EMT de Madrid (*Powered by EMT de Madrid*), © colaboradores de OpenStreetMap (ODbL). Mapa base: OpenFreeMap / OpenMapTiles.

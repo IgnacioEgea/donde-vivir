@@ -186,6 +186,16 @@ def ruido(barrios: gpd.GeoDataFrame, raw: Path, umbral: float = 65.0) -> pd.Seri
     return out
 
 
+def autovias_sin_mapa(external: Path) -> pd.Series:
+    """Municipio (m + código INE) → autovías que faltan en el mapa del MITECO ("A-6, AP-6").
+
+    La lista la genera scripts/build_ruido_incompleto.py. Sin el fichero, no falta ninguna."""
+    tabla = external / "ruido_incompleto.csv"
+    if not tabla.exists():
+        return pd.Series(dtype=object)
+    return pd.read_csv(tabla, dtype=str).set_index("barrio_id")["vias"]
+
+
 def _db_inferior(v) -> float:
     """'65-70', '>75', '65 - 69', 70 → límite inferior del rango en dB."""
     m = re.search(r"(\d+(?:[.,]\d+)?)", str(v))

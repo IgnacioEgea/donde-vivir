@@ -3,6 +3,9 @@
 export const CRITERIA = ["alquiler", "aire", "transporte", "ruido", "verde", "servicios"];
 export const GITHUB = "https://github.com/IgnacioEgea/donde-vivir";
 
+// Créditos que exigen las licencias de transporte, con enlace (se ven en el mapa, el panel y la metodología)
+export const CREDITS = '<a href="https://www.crtm.es" target="_blank" rel="noopener">Powered by CRTM</a> · <a href="https://www.emtmadrid.es" target="_blank" rel="noopener">Powered by EMT de Madrid</a>';
+
 export const $ = (s, root = document) => root.querySelector(s);
 
 export function localGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
